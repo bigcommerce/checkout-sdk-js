@@ -487,7 +487,6 @@ export default class StripeLinkV2CustomerStrategy implements CustomerStrategy {
 
         const { redirect_url } = error.body.additional_action_required.data;
         const stripeActions = await this._getStripeCheckoutActionsOrThrow();
-
         const { session, error: stripeError } = await stripeActions.confirm({
             expressCheckoutConfirmEvent: event,
             redirect: StripeStringConstants.IF_REQUIRED,
