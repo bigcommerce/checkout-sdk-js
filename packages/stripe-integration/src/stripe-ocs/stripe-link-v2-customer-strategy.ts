@@ -22,7 +22,6 @@ import {
     StripeAdditionalActionRequired,
     StripeCheckoutExpressCheckoutElement,
     StripeCheckoutInstance,
-    StripeCheckoutSessionActions,
     StripeCheckoutShippingAddressChangeEvent,
     StripeCheckoutShippingChangeResult,
     StripeCheckoutShippingChangeResultType,
@@ -41,7 +40,6 @@ import {
     StripeLinkV2Event,
     StripeLinkV2Options,
     StripeLinkV2ShippingRate,
-    StripeLoadActionsResultType,
     StripePaymentMethodType,
     StripeResult,
     StripeScriptLoader,
@@ -280,9 +278,7 @@ export default class StripeLinkV2CustomerStrategy implements CustomerStrategy {
         }
 
         this._linkV2Element.on(StripeElementEvent.CONFIRM, async (event) =>
-            this._stripeCheckout
-                ? this._onCheckoutSessionConfirm(event, methodId)
-                : this._onConfirm(event, methodId),
+            this._onConfirm(event, methodId),
         );
 
         this._linkV2Element.on(StripeElementEvent.CANCEL, this._onCancel);
