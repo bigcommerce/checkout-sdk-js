@@ -22,7 +22,7 @@ import {
     StripeAdditionalActionRequired,
     StripeCheckoutExpressCheckoutElement,
     StripeCheckoutInstance,
-    StripeCheckoutSessionActions,
+    StripeLoadActionsResultType,
     StripeCheckoutShippingAddressChangeEvent,
     StripeCheckoutShippingChangeResult,
     StripeCheckoutShippingChangeResultType,
@@ -41,7 +41,6 @@ import {
     StripeLinkV2Event,
     StripeLinkV2Options,
     StripeLinkV2ShippingRate,
-    StripeLoadActionsResultType,
     StripePaymentMethodType,
     StripeResult,
     StripeScriptLoader,
@@ -265,9 +264,7 @@ export default class StripeLinkV2CustomerStrategy implements CustomerStrategy {
         }
 
         this._linkV2Element.on(StripeElementEvent.CONFIRM, async (event) =>
-            this._stripeCheckout
-                ? this._onCheckoutSessionConfirm(event, methodId)
-                : this._onConfirm(event, methodId),
+            this._onConfirm(event, methodId),
         );
 
         this._linkV2Element.on(StripeElementEvent.CANCEL, this._onCancel);
@@ -426,94 +423,6 @@ export default class StripeLinkV2CustomerStrategy implements CustomerStrategy {
         }
 
         return Promise.resolve();
-    }
-
-    private async _onCheckoutSessionConfirm(event: StripeEventType, methodId: string) {
-        if (!('billingDetails' in event) || !('shippingAddress' in event)) {
-            return;
-        }
-
-        await this.stripeIntegrationService.verifyCheckoutSpamProtection();
-        await this._updateShippingAndBillingAddress(event);
-        await this._syncCheckoutSession();
-
-        const stripeActions = await this._getStripeCheckoutActionsOrThrow();
-
-        await this._selectCheckoutSessionShippingOption(stripeActions);
-        await this.paymentIntegrationService.submitOrder();
-
-        const { id: checkoutSessionId } = await stripeActions.getSession();
-
-        try {
-            await this.paymentIntegrationService.submitPayment(
-                this._getPaymentPayload(methodId, checkoutSessionId),
-            );
-        } catch (error) {
-            await this._processCheckoutSessionAdditionalAction(error, event, methodId);
-        }
-    }
-
-    private async _processCheckoutSessionAdditionalAction(
-        error: unknown,
-        event: StripeLinkV2Event,
-        methodId: string,
-    ): Promise<void> {
-        if (
-            !isRequestError(error) ||
-            !this.stripeIntegrationService.isAdditionalActionError(error.body.errors)
-        ) {
-            throw error;
-        }
-
-        const { redirect_url } = error.body.additional_action_required.data;
-        const stripeActions = await this._getStripeCheckoutActionsOrThrow();
-        const { session, error: stripeError } = await stripeActions.confirm({
-            expressCheckoutConfirmEvent: event,
-            redirect: StripeStringConstants.IF_REQUIRED,
-            returnUrl: redirect_url,
-        });
-
-        if (stripeError || !session) {
-            throw new PaymentMethodFailedError(stripeError?.message);
-        }
-
-        try {
-            this._toggleLoadingIndicator(true);
-            await this.paymentIntegrationService.submitPayment(
-                this._getPaymentPayload(methodId, session.id),
-            );
-            await this._completeCheckoutFlow();
-        } catch {
-            this.stripeIntegrationService.throwPaymentConfirmationProceedMessage();
-        } finally {
-            this._toggleLoadingIndicator(false);
-        }
-    }
-
-    private async _selectCheckoutSessionShippingOption(
-        stripeActions: StripeCheckoutSessionActions,
-    ): Promise<void> {
-        const { selectedShippingOption } =
-            this.paymentIntegrationService.getState().getConsignments()?.[0] || {};
-
-        if (!selectedShippingOption) {
-            return;
-        }
-
-        const { shippingOptions } = await stripeActions.getSession();
-        const shippingRate = shippingOptions.find(
-            ({ displayName }) => displayName === selectedShippingOption.description.trim(),
-        );
-
-        if (!shippingRate) {
-            return;
-        }
-
-        const { error } = await stripeActions.updateShippingOption(shippingRate.id);
-
-        if (error) {
-            throw new PaymentMethodFailedError(error.message);
-        }
     }
 
     private async _updateShippingAndBillingAddress(event: StripeLinkV2Event) {
