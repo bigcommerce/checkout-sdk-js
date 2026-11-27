@@ -22,6 +22,7 @@ import {
     StripeAdditionalActionRequired,
     StripeCheckoutExpressCheckoutElement,
     StripeCheckoutInstance,
+    StripeCheckoutSessionActions,
     StripeCheckoutShippingAddressChangeEvent,
     StripeCheckoutShippingChangeResult,
     StripeCheckoutShippingChangeResultType,
@@ -279,7 +280,9 @@ export default class StripeLinkV2CustomerStrategy implements CustomerStrategy {
         }
 
         this._linkV2Element.on(StripeElementEvent.CONFIRM, async (event) =>
-            this._onConfirm(event, methodId),
+            this._stripeCheckout
+                ? this._onCheckoutSessionConfirm(event, methodId)
+                : this._onConfirm(event, methodId),
         );
 
         this._linkV2Element.on(StripeElementEvent.CANCEL, this._onCancel);
@@ -522,7 +525,6 @@ export default class StripeLinkV2CustomerStrategy implements CustomerStrategy {
         }
 
         const { shippingOptions } = await stripeActions.getSession();
-
         const shippingRate = shippingOptions?.find(
             ({ displayName }) => displayName === selectedShippingOption.description.trim(),
         );

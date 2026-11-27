@@ -352,6 +352,7 @@ export interface StripeConfirmPaymentData {
 export interface StripeCheckoutSessionConfirmPaymentData {
     redirect?: StripeStringConstants.ALWAYS | StripeStringConstants.IF_REQUIRED;
     returnUrl?: string;
+    expressCheckoutConfirmEvent?: StripeLinkV2Event;
 }
 
 export interface FieldsOptions {
@@ -549,7 +550,7 @@ export interface StripeCheckoutSession {
     phoneNumber: string;
     shipping: unknown;
     shippingAddress: StripeAddressValues;
-    shippingOptions: unknown;
+    shippingOptions: StripeCheckoutSessionShippingOption[];
     status: StripeCheckoutSessionStatus;
     tax: unknown;
     taxAmounts: unknown;
