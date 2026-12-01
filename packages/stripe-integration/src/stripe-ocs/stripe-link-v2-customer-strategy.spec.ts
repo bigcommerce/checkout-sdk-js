@@ -1522,6 +1522,20 @@ describe('StripeLinkV2CustomerStrategy', () => {
             expect(stripeClient.elements).toHaveBeenCalled();
         });
 
+        it('falls back to the PaymentIntent path when the token is a PaymentIntent client secret', async () => {
+            jest.spyOn(paymentIntegrationService.getState(), 'getPaymentMethod').mockImplementation(
+                (methodId: string) =>
+                    methodId === 'checkout_session'
+                        ? { ...checkoutSessionMethod, clientToken: 'pi_3UgUI3_secret_abc' }
+                        : undefined,
+            );
+
+            await strategy.initialize(initialiseOptions);
+
+            expect(scriptLoader.getStripeCheckout).not.toHaveBeenCalled();
+            expect(stripeClient.elements).toHaveBeenCalled();
+        });
+
         describe('shipping events', () => {
             const address = { city: 'Miami', state: 'FL', postal_code: '091-22', country: 'US' };
 
@@ -1723,6 +1737,16 @@ describe('StripeLinkV2CustomerStrategy', () => {
                 });
 
                 await expect(confirm()).rejects.toThrow('rate failed');
+
+                expect(paymentIntegrationService.submitOrder).not.toHaveBeenCalled();
+            });
+
+            it('does not submit the order when updating the shipping option fails without an error object', async () => {
+                jest.spyOn(stripeActions, 'updateShippingOption').mockResolvedValue({
+                    type: StripeLoadActionsResultType.ERROR,
+                });
+
+                await expect(confirm()).rejects.toThrow(PaymentMethodFailedError);
 
                 expect(paymentIntegrationService.submitOrder).not.toHaveBeenCalled();
             });
