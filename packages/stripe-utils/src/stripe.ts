@@ -591,12 +591,12 @@ export interface StripeCheckoutShippingAddressChangeEvent {
         postal_code: string;
         country: string;
     };
-    runServerUpdate(update: () => Promise<unknown>): Promise<void>;
+    runServerUpdate(update: () => Promise<unknown>): Promise<StripeCheckoutSessionActionResult>;
 }
 
 export interface StripeCheckoutShippingRateChangeEvent {
     rate: StripeLinkV2ShippingRate;
-    runServerUpdate(update: () => Promise<unknown>): Promise<void>;
+    runServerUpdate(update: () => Promise<unknown>): Promise<StripeCheckoutSessionActionResult>;
 }
 
 export enum StripeCheckoutShippingChangeResultType {

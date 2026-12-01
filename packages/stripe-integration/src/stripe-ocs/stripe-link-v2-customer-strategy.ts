@@ -40,6 +40,7 @@ import {
     StripeLinkV2Event,
     StripeLinkV2Options,
     StripeLinkV2ShippingRate,
+    StripeLoadActionsResultType,
     StripePaymentMethodType,
     StripeResult,
     StripeScriptLoader,
@@ -337,9 +338,7 @@ export default class StripeLinkV2CustomerStrategy implements CustomerStrategy {
                 return { type: StripeCheckoutShippingChangeResultType.REJECT };
             }
 
-            await runServerUpdate(() => this._loadCheckoutSessionPaymentMethod());
-
-            return { type: StripeCheckoutShippingChangeResultType.ACCEPT };
+            return await this._syncCheckoutSessionShippingChange(runServerUpdate);
         } catch {
             return { type: StripeCheckoutShippingChangeResultType.REJECT };
         }
@@ -357,12 +356,23 @@ export default class StripeLinkV2CustomerStrategy implements CustomerStrategy {
             }
 
             await this._handleShippingOptionChange(shippingOptionId);
-            await runServerUpdate(() => this._loadCheckoutSessionPaymentMethod());
 
-            return { type: StripeCheckoutShippingChangeResultType.ACCEPT };
+            return await this._syncCheckoutSessionShippingChange(runServerUpdate);
         } catch {
             return { type: StripeCheckoutShippingChangeResultType.REJECT };
         }
+    }
+
+    private async _syncCheckoutSessionShippingChange(
+        runServerUpdate: StripeCheckoutShippingRateChangeEvent['runServerUpdate'],
+    ): Promise<StripeCheckoutShippingChangeResult> {
+        const { type, error } = await runServerUpdate(() =>
+            this._loadCheckoutSessionPaymentMethod(),
+        );
+
+        return error || type === StripeLoadActionsResultType.ERROR
+            ? { type: StripeCheckoutShippingChangeResultType.REJECT }
+            : { type: StripeCheckoutShippingChangeResultType.ACCEPT };
     }
 
     private _getShippingOptionIdByRate({

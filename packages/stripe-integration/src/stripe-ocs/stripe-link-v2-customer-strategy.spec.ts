@@ -29,6 +29,7 @@ import {
     StripeElements,
     StripeIntegrationService,
     StripeJsVersion,
+    StripeLoadActionsResultType,
     StripeScriptLoader,
     StripeStringConstants,
 } from '@bigcommerce/checkout-sdk/stripe-utils';
@@ -1536,7 +1537,11 @@ describe('StripeLinkV2CustomerStrategy', () => {
             };
 
             it('accepts the shipping address and syncs the session when rates are available', async () => {
-                const runServerUpdate = jest.fn((update: () => Promise<unknown>) => update());
+                const runServerUpdate = jest.fn(async (update: () => Promise<unknown>) => {
+                    await update();
+
+                    return { type: StripeLoadActionsResultType.SUCCESS };
+                });
 
                 const result = await emit(StripeElementEvent.SHIPPING_ADDRESS_CHANGE, {
                     address,
@@ -1550,6 +1555,35 @@ describe('StripeLinkV2CustomerStrategy', () => {
                     { params: { method: 'checkout_session' } },
                 );
                 expect(result).toEqual({ type: StripeCheckoutShippingChangeResultType.ACCEPT });
+            });
+
+            it('rejects the shipping address when the session update fails', async () => {
+                const runServerUpdate = jest.fn().mockResolvedValue({
+                    type: StripeLoadActionsResultType.ERROR,
+                });
+
+                const result = await emit(StripeElementEvent.SHIPPING_ADDRESS_CHANGE, {
+                    address,
+                    runServerUpdate,
+                });
+
+                expect(runServerUpdate).toHaveBeenCalled();
+                expect(result).toEqual({ type: StripeCheckoutShippingChangeResultType.REJECT });
+            });
+
+            it('rejects the rate change when the session update fails', async () => {
+                const runServerUpdate = jest.fn().mockResolvedValue({
+                    type: StripeLoadActionsResultType.ERROR,
+                    error: { message: 'update failed' },
+                });
+
+                const result = await emit(StripeElementEvent.SHIPPING_RATE_CHANGE, {
+                    rate: { id: 'stripe-rate', amount: 500, displayName: 'Standard' },
+                    runServerUpdate,
+                });
+
+                expect(runServerUpdate).toHaveBeenCalled();
+                expect(result).toEqual({ type: StripeCheckoutShippingChangeResultType.REJECT });
             });
 
             it('rejects the shipping address when there are no shipping options', async () => {
@@ -1569,7 +1603,11 @@ describe('StripeLinkV2CustomerStrategy', () => {
             });
 
             it('matches the selected rate to a BC option by display name and accepts', async () => {
-                const runServerUpdate = jest.fn((update: () => Promise<unknown>) => update());
+                const runServerUpdate = jest.fn(async (update: () => Promise<unknown>) => {
+                    await update();
+
+                    return { type: StripeLoadActionsResultType.SUCCESS };
+                });
 
                 const result = await emit(StripeElementEvent.SHIPPING_RATE_CHANGE, {
                     rate: { id: 'stripe-rate', amount: 500, displayName: 'Standard' },
