@@ -40,6 +40,7 @@ import {
     StripeLinkV2Event,
     StripeLinkV2Options,
     StripeLinkV2ShippingRate,
+    StripeLoadActionsResultType,
     StripePaymentMethodType,
     StripeResult,
     StripeScriptLoader,
