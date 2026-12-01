@@ -126,7 +126,10 @@ export default class StripeLinkV2CustomerStrategy implements CustomerStrategy {
             StripeJsVersion.CLOVER,
         );
 
-        if (this._isCheckoutSessionExperimentOn(initializationData, methodId, clientToken)) {
+        if (
+            this._isCheckoutSessionExperimentOn(initializationData, methodId, clientToken) &&
+            this._isCheckoutSessionToken(clientToken)
+        ) {
             await this._mountCheckoutSessionExpressCheckoutElement(
                 container,
                 this._stripeClient,
@@ -469,6 +472,7 @@ export default class StripeLinkV2CustomerStrategy implements CustomerStrategy {
 
         const { redirect_url } = error.body.additional_action_required.data;
         const stripeActions = await this._getStripeCheckoutActionsOrThrow();
+
         const { session, error: stripeError } = await stripeActions.confirm({
             expressCheckoutConfirmEvent: event,
             redirect: StripeStringConstants.IF_REQUIRED,
@@ -507,6 +511,7 @@ export default class StripeLinkV2CustomerStrategy implements CustomerStrategy {
         }
 
         const { shippingOptions } = await stripeActions.getSession();
+
         const shippingRate = shippingOptions?.find(
             ({ displayName }) => displayName === selectedShippingOption.description.trim(),
         );
@@ -518,10 +523,10 @@ export default class StripeLinkV2CustomerStrategy implements CustomerStrategy {
             );
         }
 
-        const { error } = await stripeActions.updateShippingOption(shippingRate.id);
+        const { type, error } = await stripeActions.updateShippingOption(shippingRate.id);
 
-        if (error) {
-            throw new PaymentMethodFailedError(error.message);
+        if (error || type === StripeLoadActionsResultType.ERROR) {
+            throw new PaymentMethodFailedError(error?.message);
         }
     }
 
