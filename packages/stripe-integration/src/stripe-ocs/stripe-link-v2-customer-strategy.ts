@@ -625,10 +625,24 @@ export default class StripeLinkV2CustomerStrategy implements CustomerStrategy {
         methodId: string,
         clientToken?: string,
     ): clientToken is string {
+        return this._isCheckoutSessionMethod(initializationData, methodId) && !!clientToken;
+    }
+
+    private _isCheckoutSessionTokenMissing({
+        id,
+        initializationData,
+        clientToken,
+    }: PaymentMethod<StripeInitializationData>): boolean {
+        return this._isCheckoutSessionMethod(initializationData, id) && !clientToken;
+    }
+
+    private _isCheckoutSessionMethod(
+        initializationData: StripeInitializationData | undefined,
+        methodId: string,
+    ): boolean {
         return (
-            !!initializationData.migrateLinkButtonToCheckoutSession &&
-            methodId === StripePaymentMethodType.CHECKOUT_SESSION &&
-            !!clientToken
+            !!initializationData?.migrateLinkButtonToCheckoutSession &&
+            methodId === StripePaymentMethodType.CHECKOUT_SESSION
         );
     }
 
@@ -794,11 +808,7 @@ export default class StripeLinkV2CustomerStrategy implements CustomerStrategy {
         if (stripePaymentMethod) {
             this._cachedMethodId = stripePaymentMethod.id;
 
-            if (
-                !stripePaymentMethod.initializationData?.migrateLinkButtonToCheckoutSession ||
-                stripePaymentMethod.id !== StripePaymentMethodType.CHECKOUT_SESSION ||
-                stripePaymentMethod.clientToken
-            ) {
+            if (!this._isCheckoutSessionTokenMissing(stripePaymentMethod)) {
                 return stripePaymentMethod;
             }
         }
