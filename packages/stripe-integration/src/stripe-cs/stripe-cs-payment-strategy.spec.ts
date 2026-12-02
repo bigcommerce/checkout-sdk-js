@@ -572,6 +572,28 @@ describe('StripeOCSPaymentStrategy', () => {
                 });
             });
 
+            it('should not update shipping address when the BE owns shipping details (migrateLinkButtonToCheckoutSession)', async () => {
+                jest.spyOn(
+                    paymentIntegrationService.getState(),
+                    'getShippingAddress',
+                ).mockReturnValue(getShippingAddress());
+                jest.spyOn(
+                    paymentIntegrationService.getState(),
+                    'getPaymentMethodOrThrow',
+                ).mockReturnValue({
+                    ...getStripeOCSMock(),
+                    initializationData: {
+                        ...getStripeOCSMock().initializationData,
+                        migrateLinkButtonToCheckoutSession: true,
+                    },
+                });
+                mockStripeCheckoutWithShipping();
+
+                await stripeCSPaymentStrategy.initialize(stripeOptions);
+
+                expect(updateShippingAddressMock).not.toHaveBeenCalled();
+            });
+
             it('should not update shipping address if shipping address is not available', async () => {
                 jest.spyOn(
                     paymentIntegrationService.getState(),
@@ -1225,6 +1247,42 @@ describe('StripeOCSPaymentStrategy', () => {
 
                 expect(paymentIntegrationService.loadPaymentMethod).not.toHaveBeenCalled();
                 expect(paymentIntegrationService.submitOrder).toHaveBeenCalled();
+            });
+
+            it('applies the selected shipping option after the session refresh when migrateLinkButtonToCheckoutSession is on', async () => {
+                jest.spyOn(
+                    paymentIntegrationService.getState(),
+                    'getPaymentMethodOrThrow',
+                ).mockReturnValue({
+                    ...getStripeOCSMock(),
+                    initializationData: {
+                        ...getStripeOCSMock().initializationData,
+                        migrateLinkButtonToCheckoutSession: true,
+                    },
+                });
+
+                await stripeCSPaymentStrategy.initialize(stripeOptions);
+                await stripeCSPaymentStrategy.execute(getStripeOCSOrderRequestBodyMock(methodId));
+
+                expect(
+                    stripeIntegrationService.selectCheckoutSessionShippingOption,
+                ).toHaveBeenCalled();
+                expect(
+                    (paymentIntegrationService.loadPaymentMethod as jest.Mock).mock
+                        .invocationCallOrder[0],
+                ).toBeLessThan(
+                    (stripeIntegrationService.selectCheckoutSessionShippingOption as jest.Mock).mock
+                        .invocationCallOrder[0],
+                );
+            });
+
+            it('does not apply the shipping option when migrateLinkButtonToCheckoutSession is off', async () => {
+                await stripeCSPaymentStrategy.initialize(stripeOptions);
+                await stripeCSPaymentStrategy.execute(getStripeOCSOrderRequestBodyMock(methodId));
+
+                expect(
+                    stripeIntegrationService.selectCheckoutSessionShippingOption,
+                ).not.toHaveBeenCalled();
             });
 
             it('caches checkout state versions on initialize and clears them on deinitialize', async () => {

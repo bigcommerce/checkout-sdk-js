@@ -1694,7 +1694,9 @@ describe('StripeLinkV2CustomerStrategy', () => {
                 await confirm();
 
                 expect(stripeActions.runServerUpdate).toHaveBeenCalled();
-                expect(stripeActions.updateShippingOption).toHaveBeenCalledWith('rate-2');
+                expect(
+                    stripeIntegrationService.selectCheckoutSessionShippingOption,
+                ).toHaveBeenCalledWith(stripeActions);
                 expect(paymentIntegrationService.submitPayment).toHaveBeenCalledWith(
                     expect.objectContaining({
                         paymentData: {
@@ -1705,7 +1707,8 @@ describe('StripeLinkV2CustomerStrategy', () => {
                     }),
                 );
                 expect(
-                    (stripeActions.updateShippingOption as jest.Mock).mock.invocationCallOrder[0],
+                    (stripeIntegrationService.selectCheckoutSessionShippingOption as jest.Mock).mock
+                        .invocationCallOrder[0],
                 ).toBeLessThan(
                     (paymentIntegrationService.submitOrder as jest.Mock).mock
                         .invocationCallOrder[0],
@@ -1718,48 +1721,15 @@ describe('StripeLinkV2CustomerStrategy', () => {
                 expect(stripeClient.confirmPayment).not.toHaveBeenCalled();
             });
 
-            it('does not submit the order when the selected rate is not found in the session', async () => {
-                jest.spyOn(stripeActions, 'getSession').mockResolvedValue({
-                    ...sessionWithRates,
-                    shippingOptions: [{ id: 'rate-1', amount: 500, displayName: 'Standard' }],
-                } as any);
-
-                await expect(confirm()).rejects.toThrow(PaymentMethodFailedError);
-
-                expect(stripeActions.updateShippingOption).not.toHaveBeenCalled();
-                expect(paymentIntegrationService.submitOrder).not.toHaveBeenCalled();
-            });
-
-            it('does not submit the order when updating the shipping option fails', async () => {
-                jest.spyOn(stripeActions, 'updateShippingOption').mockResolvedValue({
-                    type: StripeLoadActionsResultType.ERROR,
-                    error: { message: 'rate failed' },
-                });
+            it('does not submit the order when applying the selected shipping rate fails', async () => {
+                jest.spyOn(
+                    stripeIntegrationService,
+                    'selectCheckoutSessionShippingOption',
+                ).mockRejectedValue(new PaymentMethodFailedError('rate failed'));
 
                 await expect(confirm()).rejects.toThrow('rate failed');
 
                 expect(paymentIntegrationService.submitOrder).not.toHaveBeenCalled();
-            });
-
-            it('does not submit the order when updating the shipping option fails without an error object', async () => {
-                jest.spyOn(stripeActions, 'updateShippingOption').mockResolvedValue({
-                    type: StripeLoadActionsResultType.ERROR,
-                });
-
-                await expect(confirm()).rejects.toThrow(PaymentMethodFailedError);
-
-                expect(paymentIntegrationService.submitOrder).not.toHaveBeenCalled();
-            });
-
-            it('skips the shipping option update when no shipping option is selected', async () => {
-                jest.spyOn(paymentIntegrationService.getState(), 'getConsignments').mockReturnValue(
-                    [{ availableShippingOptions: shippingOptions }] as any,
-                );
-
-                await confirm();
-
-                expect(stripeActions.updateShippingOption).not.toHaveBeenCalled();
-                expect(paymentIntegrationService.submitOrder).toHaveBeenCalled();
             });
 
             it('confirms through the Checkout Session actions when additional action is required', async () => {
