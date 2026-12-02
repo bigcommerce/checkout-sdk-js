@@ -366,9 +366,8 @@ export default class StripeLinkV2CustomerStrategy implements CustomerStrategy {
     private async _syncCheckoutSessionShippingChange(
         runServerUpdate: StripeCheckoutShippingRateChangeEvent['runServerUpdate'],
     ): Promise<StripeCheckoutShippingChangeResult> {
-        const { type, error } = await runServerUpdate(() =>
-            this._loadCheckoutSessionPaymentMethod(),
-        );
+        const result = await runServerUpdate(() => this._loadCheckoutSessionPaymentMethod());
+        const { type, error } = result || {};
 
         return error || type === StripeLoadActionsResultType.ERROR
             ? { type: StripeCheckoutShippingChangeResultType.REJECT }

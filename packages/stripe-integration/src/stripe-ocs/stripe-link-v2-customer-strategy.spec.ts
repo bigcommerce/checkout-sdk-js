@@ -1557,6 +1557,17 @@ describe('StripeLinkV2CustomerStrategy', () => {
                 expect(result).toEqual({ type: StripeCheckoutShippingChangeResultType.ACCEPT });
             });
 
+            it('accepts the shipping address when the session update resolves with no value', async () => {
+                const runServerUpdate = jest.fn().mockResolvedValue(undefined);
+
+                const result = await emit(StripeElementEvent.SHIPPING_ADDRESS_CHANGE, {
+                    address,
+                    runServerUpdate,
+                });
+
+                expect(result).toEqual({ type: StripeCheckoutShippingChangeResultType.ACCEPT });
+            });
+
             it('rejects the shipping address when the session update fails', async () => {
                 const runServerUpdate = jest.fn().mockResolvedValue({
                     type: StripeLoadActionsResultType.ERROR,
