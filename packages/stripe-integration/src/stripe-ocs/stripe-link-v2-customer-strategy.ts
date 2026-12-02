@@ -459,7 +459,7 @@ export default class StripeLinkV2CustomerStrategy implements CustomerStrategy {
 
         // INFO: updateShippingOption can't be called inside the shippingratechange handler (it deadlocks),
         // so the selected rate is applied to the session here, before the order is submitted
-        await this._selectCheckoutSessionShippingOption(stripeActions);
+        await this.stripeIntegrationService.selectCheckoutSessionShippingOption(stripeActions);
         await this.paymentIntegrationService.submitOrder();
 
         const { id: checkoutSessionId } = await stripeActions.getSession();
@@ -508,40 +508,6 @@ export default class StripeLinkV2CustomerStrategy implements CustomerStrategy {
             this.stripeIntegrationService.throwPaymentConfirmationProceedMessage();
         } finally {
             this._toggleLoadingIndicator(false);
-        }
-    }
-
-    private async _selectCheckoutSessionShippingOption(
-        stripeActions: StripeCheckoutSessionActions,
-    ): Promise<void> {
-        if (!this._shouldRequireShippingAddress()) {
-            return;
-        }
-
-        const { selectedShippingOption } =
-            this.paymentIntegrationService.getState().getConsignments()?.[0] || {};
-
-        if (!selectedShippingOption) {
-            return;
-        }
-
-        const { shippingOptions } = await stripeActions.getSession();
-
-        const shippingRate = shippingOptions?.find(
-            ({ displayName }) => displayName === selectedShippingOption.description.trim(),
-        );
-
-        // INFO: ordering with a rate that differs from the selected one would charge a wrong total
-        if (!shippingRate) {
-            throw new PaymentMethodFailedError(
-                'The selected shipping option is not available in the payment session',
-            );
-        }
-
-        const { type, error } = await stripeActions.updateShippingOption(shippingRate.id);
-
-        if (error || type === StripeLoadActionsResultType.ERROR) {
-            throw new PaymentMethodFailedError(error?.message);
         }
     }
 

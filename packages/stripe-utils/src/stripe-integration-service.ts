@@ -15,12 +15,14 @@ import { isStripeError } from './is-stripe-error';
 import {
     AddressOptions,
     StripeAdditionalActionRequired,
+    StripeCheckoutSessionActions,
     StripeClient,
     StripeConfirmPaymentData,
     StripeElement,
     StripeElements,
     StripeError,
     StripeInitializationData,
+    StripeLoadActionsResultType,
     StripePaymentIntentStatus,
     StripeStringConstants,
 } from './stripe';
@@ -281,6 +283,37 @@ export default class StripeIntegrationService {
         const { firstName = '', lastName = '' } = address || {};
 
         return `${firstName} ${lastName}`.trim();
+    }
+
+    async selectCheckoutSessionShippingOption(
+        stripeActions: StripeCheckoutSessionActions,
+    ): Promise<void> {
+        const state = this.paymentIntegrationService.getState();
+
+        const hasPhysicalItems = !!state.getCartOrThrow().lineItems.physicalItems.length;
+        const { selectedShippingOption } = state.getConsignments()?.[0] || {};
+
+        if (!hasPhysicalItems || !selectedShippingOption) {
+            return;
+        }
+
+        const { shippingOptions } = await stripeActions.getSession();
+
+        const shippingRate = shippingOptions?.find(
+            ({ displayName }) => displayName === selectedShippingOption.description.trim(),
+        );
+
+        if (!shippingRate) {
+            throw new PaymentMethodFailedError(
+                'The selected shipping option is not available in the payment session',
+            );
+        }
+
+        const { type, error } = await stripeActions.updateShippingOption(shippingRate.id);
+
+        if (error || type === StripeLoadActionsResultType.ERROR) {
+            throw new PaymentMethodFailedError(error?.message);
+        }
     }
 
     async verifyCheckoutSpamProtection(): Promise<void> {
