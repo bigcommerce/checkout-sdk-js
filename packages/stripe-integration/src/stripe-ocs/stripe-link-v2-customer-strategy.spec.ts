@@ -169,6 +169,11 @@ describe('StripeLinkV2CustomerStrategy', () => {
 
         jest.spyOn(loadingIndicator, 'show').mockReturnValue();
 
+        const container = document.createElement('div');
+
+        container.id = initialiseOptions.stripeocs.container;
+        document.body.appendChild(container);
+
         strategy = new StripeLinkV2CustomerStrategy(
             paymentIntegrationService,
             scriptLoader,
@@ -178,6 +183,7 @@ describe('StripeLinkV2CustomerStrategy', () => {
     });
 
     afterEach(() => {
+        document.getElementById(initialiseOptions.stripeocs.container)?.remove();
         jest.clearAllMocks();
     });
 
@@ -481,6 +487,23 @@ describe('StripeLinkV2CustomerStrategy', () => {
                 expressCheckoutOptionsMock,
             );
             expect(element.mount).toHaveBeenCalledWith('#checkout-button');
+        });
+    });
+
+    describe('Stripe Link V2 Element mounting when the container is gone', () => {
+        it('skips mounting without throwing when the container is removed before initialization completes', async () => {
+            jest.spyOn(paymentIntegrationService, 'loadShippingCountries').mockImplementationOnce(
+                () => {
+                    document.getElementById(initialiseOptions.stripeocs.container)?.remove();
+
+                    return Promise.resolve(paymentIntegrationService.getState());
+                },
+            );
+
+            await expect(strategy.initialize(initialiseOptions)).resolves.toBeUndefined();
+
+            expect(element.mount).not.toHaveBeenCalled();
+            expect(element.on).not.toHaveBeenCalled();
         });
     });
 

@@ -115,7 +115,15 @@ export default class StripeLinkV2CustomerStrategy implements CustomerStrategy {
             StripeJsVersion.CLOVER,
         );
 
-        await this._mountExpressCheckoutElement(container, this._stripeClient, buttonHeight);
+        const linkV2Element = await this._mountExpressCheckoutElement(
+            container,
+            this._stripeClient,
+            buttonHeight,
+        );
+
+        if (!linkV2Element) {
+            return;
+        }
 
         this._initializeEvents(methodId);
     }
@@ -174,15 +182,21 @@ export default class StripeLinkV2CustomerStrategy implements CustomerStrategy {
             ...(this._captureMethod ? { captureMethod: this._captureMethod } : {}),
         };
 
-        this._stripeElements = stripeExpressCheckoutClient.elements(elementsOptions);
-
-        this._linkV2Element = this._stripeElements.create(
+        const stripeElements = stripeExpressCheckoutClient.elements(elementsOptions);
+        const linkV2Element = stripeElements.create(
             StripeElementType.EXPRESS_CHECKOUT,
             expressCheckoutOptions,
         );
-        this._linkV2Element.mount(`#${container}`);
 
-        return this._linkV2Element;
+        if (!document.getElementById(container)) {
+            return;
+        }
+
+        this._stripeElements = stripeElements;
+        this._linkV2Element = linkV2Element;
+        linkV2Element.mount(`#${container}`);
+
+        return linkV2Element;
     }
 
     /** Events * */
