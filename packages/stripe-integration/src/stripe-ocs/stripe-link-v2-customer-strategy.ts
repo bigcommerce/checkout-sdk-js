@@ -455,7 +455,11 @@ export default class StripeLinkV2CustomerStrategy implements CustomerStrategy {
             );
         } catch (error) {
             await this._processCheckoutSessionAdditionalAction(error, event, methodId);
+
+            return;
         }
+
+        await this._completeCheckoutFlow();
     }
 
     private async _processCheckoutSessionAdditionalAction(
