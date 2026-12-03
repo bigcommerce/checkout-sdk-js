@@ -1484,6 +1484,36 @@ describe('StripeLinkV2CustomerStrategy', () => {
             expect(stripeClient.elements).toHaveBeenCalled();
         });
 
+        it('reloads the checkout_session method when the loaded one has no token', async () => {
+            const methodWithoutToken = { ...checkoutSessionMethod, clientToken: undefined };
+
+            jest.spyOn(paymentIntegrationService.getState(), 'getPaymentMethod').mockImplementation(
+                (methodId: string) =>
+                    methodId === 'checkout_session' ? methodWithoutToken : undefined,
+            );
+            jest.spyOn(
+                paymentIntegrationService.getState(),
+                'getPaymentMethodOrThrow',
+            ).mockReturnValue(checkoutSessionMethod);
+
+            await strategy.initialize(initialiseOptions);
+
+            expect(paymentIntegrationService.loadPaymentMethod).toHaveBeenCalledWith('stripeocs', {
+                params: { method: 'checkout_session' },
+            });
+        });
+
+        it('does not reload the checkout_session method when it has a token', async () => {
+            jest.spyOn(paymentIntegrationService.getState(), 'getPaymentMethod').mockImplementation(
+                (methodId: string) =>
+                    methodId === 'checkout_session' ? checkoutSessionMethod : undefined,
+            );
+
+            await strategy.initialize(initialiseOptions);
+
+            expect(paymentIntegrationService.loadPaymentMethod).not.toHaveBeenCalled();
+        });
+
         it('falls back to the PaymentIntent path when only the OCS method is in state', async () => {
             jest.spyOn(paymentIntegrationService.getState(), 'getPaymentMethod').mockImplementation(
                 (methodId: string) =>

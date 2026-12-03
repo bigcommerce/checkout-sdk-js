@@ -241,3 +241,6 @@ export const expressCheckoutAllowedCountryCodes = [
 
 // Stripe has restricted the number of shipping rates to 9.
 export const stripeAllowedShippingOptionsLength = 9;
+
+// Client tokens of Stripe Checkout Sessions start with `cs_`, PaymentIntent ones with `pi_`.
+export const CHECKOUT_SESSION_TOKEN_PREFIX = 'cs_';

@@ -50,6 +50,7 @@ import {
 import { LoadingIndicator } from '@bigcommerce/checkout-sdk/ui';
 
 import {
+    CHECKOUT_SESSION_TOKEN_PREFIX,
     expressCheckoutAllowedCountryCodes,
     stripeAllowedShippingOptionsLength,
 } from './constants';
@@ -126,14 +127,17 @@ export default class StripeLinkV2CustomerStrategy implements CustomerStrategy {
             StripeJsVersion.CLOVER,
         );
 
-        if (
-            this._isCheckoutSessionExperimentOn(initializationData, methodId, clientToken) &&
-            this._isCheckoutSessionToken(clientToken)
-        ) {
+        const checkoutSessionToken = this._getCheckoutSessionToken(
+            initializationData,
+            methodId,
+            clientToken,
+        );
+
+        if (checkoutSessionToken) {
             await this._mountCheckoutSessionExpressCheckoutElement(
                 container,
                 this._stripeClient,
-                clientToken,
+                checkoutSessionToken,
                 initializationData,
                 buttonHeight,
             );
@@ -749,12 +753,15 @@ export default class StripeLinkV2CustomerStrategy implements CustomerStrategy {
         }
     }
 
-    private _isCheckoutSessionExperimentOn(
+    private _getCheckoutSessionToken(
         initializationData: StripeInitializationData,
         methodId: string,
         clientToken?: string,
-    ): clientToken is string {
-        return this._isCheckoutSessionMethod(initializationData, methodId) && !!clientToken;
+    ): string | undefined {
+        return this._isCheckoutSessionMethod(initializationData, methodId) &&
+            clientToken?.startsWith(CHECKOUT_SESSION_TOKEN_PREFIX)
+            ? clientToken
+            : undefined;
     }
 
     private _isCheckoutSessionTokenMissing({
