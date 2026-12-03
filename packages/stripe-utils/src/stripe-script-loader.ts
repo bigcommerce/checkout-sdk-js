@@ -96,10 +96,10 @@ export default class StripeScriptLoader {
     private async load(stripeJsVersion?: string) {
         if (!this.isRequestedStripeJsLoaded(stripeJsVersion)) {
             await this.scriptLoader.loadScript(this.getScriptUrl(stripeJsVersion));
+        }
 
-            if (!this.stripeWindow.Stripe) {
-                throw new PaymentMethodClientUnavailableError();
-            }
+        if (!this.stripeWindow.Stripe) {
+            throw new PaymentMethodClientUnavailableError();
         }
 
         return this.stripeWindow.Stripe;
