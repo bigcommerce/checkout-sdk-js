@@ -782,31 +782,6 @@ export default class StripeLinkV2CustomerStrategy implements CustomerStrategy {
         );
     }
 
-    private async _getStripeCheckoutActionsOrThrow(): Promise<StripeCheckoutSessionActions> {
-        if (!this._stripeCheckout) {
-            throw new NotInitializedError(NotInitializedErrorType.PaymentNotInitialized);
-        }
-
-        const { actions, error } = await this._stripeCheckout.loadActions();
-
-        if (!actions || error) {
-            throw new PaymentMethodFailedError(error?.message);
-        }
-
-        return actions;
-    }
-
-    private async _syncCheckoutSession(): Promise<void> {
-        const stripeActions = await this._getStripeCheckoutActionsOrThrow();
-        const { type, error } = await stripeActions.runServerUpdate(() =>
-            this._loadCheckoutSessionPaymentMethod(),
-        );
-
-        if (error || type === StripeLoadActionsResultType.ERROR) {
-            throw new PaymentMethodFailedError(error?.message);
-        }
-    }
-
     private _loadCheckoutSessionPaymentMethod() {
         const gatewayId = this._gatewayId;
         const methodId = this._cachedMethodId;
