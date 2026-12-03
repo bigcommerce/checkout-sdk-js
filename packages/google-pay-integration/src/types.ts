@@ -356,6 +356,7 @@ interface GooglePayBaseInitializationData {
     storeCountry?: string;
     buyerCountry?: string;
     isWebViewExperimentOn?: boolean;
+    isPlaceOrderInModalExperimentOn?: boolean;
 }
 
 export interface GooglePayPayPalCommerceInitializationData extends GooglePayBaseInitializationData {
