@@ -74,7 +74,10 @@ export default class GooglePayCustomerStrategy implements CustomerStrategy {
                 googlePayOptions.filterAvailableShippingOptions,
             );
 
-            if (!this._googlePayPaymentProcessor.isWebViewWithRestrictions()) {
+            if (
+                paymentMethod.initializationData?.isPlaceOrderInModalExperimentOn &&
+                !this._googlePayPaymentProcessor.isWebViewWithRestrictions()
+            ) {
                 this._onPaymentAuthorize = googlePayOptions.onPaymentAuthorize;
             }
 

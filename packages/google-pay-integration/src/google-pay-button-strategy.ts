@@ -99,7 +99,10 @@ export default class GooglePayButtonStrategy implements CheckoutButtonStrategy {
             !!paymentMethod.initializationData?.isWebViewExperimentOn,
         );
 
-        if (!this._googlePayPaymentProcessor.isWebViewWithRestrictions()) {
+        if (
+            paymentMethod.initializationData?.isPlaceOrderInModalExperimentOn &&
+            !this._googlePayPaymentProcessor.isWebViewWithRestrictions()
+        ) {
             this._onPaymentAuthorize = onPaymentAuthorize;
         }
 
