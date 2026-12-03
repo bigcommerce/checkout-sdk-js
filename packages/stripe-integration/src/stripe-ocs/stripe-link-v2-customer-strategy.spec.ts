@@ -1740,6 +1740,12 @@ describe('StripeLinkV2CustomerStrategy', () => {
                 );
                 jest.spyOn(stripeActions, 'getSession').mockResolvedValue(sessionWithRates as any);
 
+                delete (window as any).location;
+                (window as any).location = {
+                    ...window.location,
+                    replace: jest.fn(),
+                };
+
                 await strategy.initialize(initialiseOptions);
             });
 
@@ -1766,6 +1772,48 @@ describe('StripeLinkV2CustomerStrategy', () => {
                     (paymentIntegrationService.submitOrder as jest.Mock).mock
                         .invocationCallOrder[0],
                 );
+            });
+
+            it('completes the checkout when the payment succeeds without an additional action', async () => {
+                await confirm();
+
+                expect(paymentIntegrationService.submitPayment).toHaveBeenCalledTimes(1);
+                expect(stripeActions.confirm).not.toHaveBeenCalled();
+                expect(window.location.replace).toHaveBeenCalledWith('/order-confirmation');
+            });
+
+            it('does not complete the checkout twice when an additional action is required', async () => {
+                jest.spyOn(stripeIntegrationService, 'isAdditionalActionError').mockReturnValue(
+                    true,
+                );
+                jest.spyOn(paymentIntegrationService, 'submitPayment')
+                    .mockRejectedValueOnce({
+                        body: {
+                            errors: [{ code: 'additional_action_required' }],
+                            additional_action_required: {
+                                data: { redirect_url: 'https://redirect.test' },
+                            },
+                        },
+                    })
+                    .mockResolvedValueOnce(undefined as any);
+                jest.spyOn(stripeActions, 'confirm').mockResolvedValue({
+                    type: StripeLoadActionsResultType.SUCCESS,
+                    session: { id: 'cs_confirmed' },
+                } as any);
+
+                await confirm();
+
+                expect(window.location.replace).toHaveBeenCalledTimes(1);
+            });
+
+            it('does not complete the checkout when the payment fails', async () => {
+                jest.spyOn(paymentIntegrationService, 'submitPayment').mockRejectedValueOnce(
+                    new Error('payment failed'),
+                );
+
+                await expect(confirm()).rejects.toThrow('payment failed');
+
+                expect(window.location.replace).not.toHaveBeenCalled();
             });
 
             it('does not use the PaymentIntent confirm flow', async () => {
