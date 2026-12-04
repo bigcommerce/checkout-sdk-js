@@ -59,4 +59,5 @@ export const getStripeIntegrationServiceMock = () =>
             `${address?.firstName || ''} ${address?.lastName || ''}`.trim(),
         ),
         verifyCheckoutSpamProtection: jest.fn(() => Promise.resolve()),
+        selectCheckoutSessionShippingOption: jest.fn(() => Promise.resolve()),
     } as unknown as StripeIntegrationService);
