@@ -20,6 +20,7 @@ import GooglePayWalletGateway, { GooglePayWalletRedirectData } from './google-pa
 
 export default class GooglePayBraintreeWalletGateway implements GooglePayWalletGateway {
     private readonly providerId = 'googlepaybraintree';
+    private readonly walletProviderId = 'braintree.googlepay';
     private readonly paymentType = 'googlepay';
     private braintreeGooglePayment?: BraintreeGooglePayment;
 
@@ -79,7 +80,7 @@ export default class GooglePayBraintreeWalletGateway implements GooglePayWalletG
 
         return {
             paymentWalletData: {
-                providerId: this.providerId,
+                providerId: this.walletProviderId,
                 providerOrderId: nonce,
             },
             queryParams: [
