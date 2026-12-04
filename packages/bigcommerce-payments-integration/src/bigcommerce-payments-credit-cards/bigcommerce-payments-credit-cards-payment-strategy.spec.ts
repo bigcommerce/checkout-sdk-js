@@ -128,7 +128,11 @@ describe('BigCommercePaymentsCreditCardsPaymentStrategy', () => {
         getState: jest
             .fn()
             .mockReturnValue(Promise.resolve({ fields: { number: { isValid: true } } })),
-        submit: jest.fn().mockReturnValue(Promise.resolve()),
+        submit: jest.fn().mockImplementation(() => {
+            eventEmitter.emit('onApprove');
+
+            return Promise.resolve();
+        }),
     };
 
     const creditCardFormFields = {
@@ -548,12 +552,21 @@ describe('BigCommercePaymentsCreditCardsPaymentStrategy', () => {
         });
 
         it('submits hosted form with billing address', async () => {
-            const submitMock = jest.fn().mockReturnValue(Promise.resolve());
+            const submitMock = jest.fn().mockImplementation(() => {
+                eventEmitter.emit('onApprove');
 
-            jest.spyOn(paypalSdk, 'CardFields').mockResolvedValue({
-                ...cardFieldsInstanceMock,
-                submit: submitMock,
+                return Promise.resolve();
             });
+
+            jest.spyOn(paypalSdk, 'CardFields').mockImplementation(
+                (options: BigCommercePaymentsCardFieldsConfig) => {
+                    eventEmitter.on('onApprove', () => {
+                        options.onApprove?.({ orderID: hostedFormOrderId });
+                    });
+
+                    return Promise.resolve({ ...cardFieldsInstanceMock, submit: submitMock });
+                },
+            );
 
             await strategy.initialize(initializationOptions);
 
@@ -583,12 +596,21 @@ describe('BigCommercePaymentsCreditCardsPaymentStrategy', () => {
                 },
             } as PaymentInitializeOptions;
 
-            const submitMock = jest.fn().mockReturnValue(Promise.resolve());
+            const submitMock = jest.fn().mockImplementation(() => {
+                eventEmitter.emit('onApprove');
 
-            jest.spyOn(paypalSdk, 'CardFields').mockResolvedValue({
-                ...cardFieldsInstanceMock,
-                submit: submitMock,
+                return Promise.resolve();
             });
+
+            jest.spyOn(paypalSdk, 'CardFields').mockImplementation(
+                (options: BigCommercePaymentsCardFieldsConfig) => {
+                    eventEmitter.on('onApprove', () => {
+                        options.onApprove?.({ orderID: hostedFormOrderId });
+                    });
+
+                    return Promise.resolve({ ...cardFieldsInstanceMock, submit: submitMock });
+                },
+            );
 
             await strategy.initialize(optionsWithVaultingForm);
 

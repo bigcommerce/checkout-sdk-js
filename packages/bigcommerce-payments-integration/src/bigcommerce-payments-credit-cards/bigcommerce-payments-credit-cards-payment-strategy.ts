@@ -65,6 +65,7 @@ export default class BigCommercePaymentsCreditCardsPaymentStrategy implements Pa
     private hostedFormOptions?: HostedFormOptions;
     private returnedOrderId?: string;
     private returnedVaultedToken?: string;
+    private resolveApproval?: () => void;
 
     constructor(
         private paymentIntegrationService: PaymentIntegrationService,
@@ -233,7 +234,9 @@ export default class BigCommercePaymentsCreditCardsPaymentStrategy implements Pa
                     throw new Error();
                 }
 
-                return this.handleApprove({ orderID, vaultSetupToken });
+                this.handleApprove({ orderID, vaultSetupToken });
+
+                this.resolveApproval?.();
             },
             onError: () => {
                 throw new PaymentMethodFailedError();
@@ -462,12 +465,18 @@ export default class BigCommercePaymentsCreditCardsPaymentStrategy implements Pa
             },
         };
 
+        const approval = new Promise<void>((resolve) => {
+            this.resolveApproval = resolve;
+        });
+
         try {
             if (this.isCreditCardVaultedForm) {
                 await cardFields.submit();
             } else {
                 await cardFields.submit(submitConfig);
             }
+
+            await approval;
         } catch {
             throw new PaymentMethodFailedError(
                 'Failed authentication. Please try to authorize again.',
