@@ -19,6 +19,13 @@ import {
 import {
     isStripePaymentMethodLike,
     StripeAdditionalActionRequired,
+    StripeCheckoutExpressCheckoutElement,
+    StripeCheckoutInstance,
+    StripeCheckoutSessionActions,
+    StripeCheckoutShippingAddressChangeEvent,
+    StripeCheckoutShippingChangeResult,
+    StripeCheckoutShippingChangeResultType,
+    StripeCheckoutShippingRateChangeEvent,
     StripeClient,
     StripeElement,
     StripeElementEvent,
@@ -33,6 +40,7 @@ import {
     StripeLinkV2Event,
     StripeLinkV2Options,
     StripeLinkV2ShippingRate,
+    StripeLoadActionsResultType,
     StripePaymentMethodType,
     StripeResult,
     StripeScriptLoader,
@@ -49,6 +57,9 @@ import { WithStripeOCSCustomerInitializeOptions } from './stripe-ocs-customer-in
 export default class StripeLinkV2ButtonStrategy implements CheckoutButtonStrategy {
     private _stripeClient?: StripeClient;
     private _stripeElements?: StripeElements;
+    private _stripeCheckout?: StripeCheckoutInstance;
+    private _gatewayId?: string;
+    private _cachedMethodId?: string;
     private _linkV2Element?: StripeElement;
     private _amountTransformer?: AmountTransformer;
     private _onComplete?: (orderId?: number) => Promise<never>;
@@ -101,9 +112,10 @@ export default class StripeLinkV2ButtonStrategy implements CheckoutButtonStrateg
             throw new MissingDataError(MissingDataErrorType.MissingPaymentMethod);
         }
 
-        const { initializationData, id: methodId } = paymentMethod;
+        const { initializationData, id: methodId, clientToken } = paymentMethod;
         const { captureMethod } = initializationData;
 
+        this._gatewayId = gatewayId;
         this._captureMethod = captureMethod;
         this._stripeClient = await this.scriptLoader.getStripeClient(
             initializationData,
@@ -113,7 +125,20 @@ export default class StripeLinkV2ButtonStrategy implements CheckoutButtonStrateg
 
         await this.paymentIntegrationService.loadDefaultCheckout();
 
-        await this._mountExpressCheckoutElement(containerId, this._stripeClient, buttonHeight);
+        if (
+            this._isCheckoutSessionExperimentOn(initializationData, methodId, clientToken) &&
+            this._isCheckoutSessionToken(clientToken)
+        ) {
+            await this._mountCheckoutSessionExpressCheckoutElement(
+                containerId,
+                this._stripeClient,
+                clientToken,
+                initializationData,
+                buttonHeight,
+            );
+        } else {
+            await this._mountExpressCheckoutElement(containerId, this._stripeClient, buttonHeight);
+        }
 
         this._initializeEvents(methodId);
     }
@@ -181,6 +206,43 @@ export default class StripeLinkV2ButtonStrategy implements CheckoutButtonStrateg
         this._linkV2Element.mount(`#${container}`);
     }
 
+    private async _mountCheckoutSessionExpressCheckoutElement(
+        container: string,
+        stripeClient: StripeClient,
+        clientToken: string,
+        initializationData: Record<string, any>,
+        buttonHeight = 40,
+    ) {
+        this._stripeCheckout = await this.scriptLoader.getStripeCheckout(stripeClient, {
+            clientSecret: clientToken,
+            adaptivePricing: {
+                allowed: !!initializationData?.adaptivePricingEnabled,
+            },
+        });
+
+        this._stripeCheckout.getExpressCheckoutElement()?.destroy();
+
+        const linkV2Element = this._stripeCheckout.createExpressCheckoutElement({
+            paymentMethods: {
+                link: StripeStringConstants.AUTO,
+                applePay: StripeStringConstants.NEVER,
+                googlePay: StripeStringConstants.NEVER,
+                amazonPay: StripeStringConstants.NEVER,
+                paypal: StripeStringConstants.NEVER,
+                klarna: StripeStringConstants.NEVER,
+            },
+            // Minimal buttonHeight value is 40
+            buttonHeight,
+        });
+
+        if (this._shouldRequireShippingAddress()) {
+            this._initializeCheckoutSessionShippingEvents(linkV2Element);
+        }
+
+        this._linkV2Element = linkV2Element;
+        this._linkV2Element.mount(`#${container}`);
+    }
+
     /** Events * */
 
     private _initializeEvents(methodId: string): void {
@@ -194,7 +256,7 @@ export default class StripeLinkV2ButtonStrategy implements CheckoutButtonStrateg
 
         const shouldRequireShippingAddress = this._shouldRequireShippingAddress();
 
-        if (shouldRequireShippingAddress) {
+        if (shouldRequireShippingAddress && !this._stripeCheckout) {
             this._linkV2Element.on(StripeElementEvent.SHIPPING_ADDRESS_CHANGE, async (event) =>
                 this._onShippingAddressChange(event),
             );
@@ -204,7 +266,9 @@ export default class StripeLinkV2ButtonStrategy implements CheckoutButtonStrateg
         }
 
         this._linkV2Element.on(StripeElementEvent.CONFIRM, async (event) =>
-            this._onConfirm(event, methodId),
+            this._stripeCheckout
+                ? this._onCheckoutSessionConfirm(event, methodId)
+                : this._onConfirm(event, methodId),
         );
 
         this._linkV2Element.on(StripeElementEvent.CANCEL, this._onCancel);
@@ -215,11 +279,28 @@ export default class StripeLinkV2ButtonStrategy implements CheckoutButtonStrateg
             return;
         }
 
-        const shippingAddress = event.address;
+        await this.paymentIntegrationService.updateShippingAddress(
+            this._mapPartialShippingAddress(event.address),
+        );
+
+        const shippingRates = await this._getAvailableShippingOptions();
+
+        await this._updateDisplayedPrice();
+
+        if (!shippingRates?.length) {
+            event.reject();
+        } else {
+            event.resolve({
+                shippingRates,
+            });
+        }
+    }
+
+    private _mapPartialShippingAddress(shippingAddress?: StripeLinkV2Event['address']) {
         // Depending on the country, some fields can be missing or partially redacted.
         // For example, the shipping address in the US can only contain a city, state, and ZIP code.
         // The full shipping address appears in the confirm event object after the purchase is confirmed in the browser’s payment interface.
-        const result = {
+        return {
             firstName: '',
             lastName: '',
             phone: '',
@@ -233,20 +314,80 @@ export default class StripeLinkV2ButtonStrategy implements CheckoutButtonStrateg
             stateOrProvinceCode: shippingAddress?.state || '',
             customFields: [],
         };
+    }
 
-        await this.paymentIntegrationService.updateShippingAddress(result);
+    private _initializeCheckoutSessionShippingEvents(
+        linkV2Element: StripeCheckoutExpressCheckoutElement,
+    ): void {
+        linkV2Element.on(StripeElementEvent.SHIPPING_ADDRESS_CHANGE, async (event) =>
+            this._onCheckoutSessionShippingAddressChange(event),
+        );
+        linkV2Element.on(StripeElementEvent.SHIPPING_RATE_CHANGE, async (event) =>
+            this._onCheckoutSessionShippingRateChange(event),
+        );
+    }
 
-        const shippingRates = await this._getAvailableShippingOptions();
+    private async _onCheckoutSessionShippingAddressChange({
+        address,
+        runServerUpdate,
+    }: StripeCheckoutShippingAddressChangeEvent): Promise<StripeCheckoutShippingChangeResult> {
+        try {
+            await this.paymentIntegrationService.updateShippingAddress(
+                this._mapPartialShippingAddress(address),
+            );
 
-        await this._updateDisplayedPrice();
+            const shippingRates = await this._getAvailableShippingOptions();
 
-        if (!shippingRates?.length) {
-            event.reject();
-        } else {
-            event.resolve({
-                shippingRates,
-            });
+            if (!shippingRates?.length) {
+                return { type: StripeCheckoutShippingChangeResultType.REJECT };
+            }
+
+            return await this._syncCheckoutSessionShippingChange(runServerUpdate);
+        } catch {
+            return { type: StripeCheckoutShippingChangeResultType.REJECT };
         }
+    }
+
+    private async _onCheckoutSessionShippingRateChange({
+        rate,
+        runServerUpdate,
+    }: StripeCheckoutShippingRateChangeEvent): Promise<StripeCheckoutShippingChangeResult> {
+        try {
+            const shippingOptionId = this._getShippingOptionIdByRate(rate);
+
+            if (!shippingOptionId) {
+                return { type: StripeCheckoutShippingChangeResultType.REJECT };
+            }
+
+            await this._handleShippingOptionChange(shippingOptionId);
+
+            return await this._syncCheckoutSessionShippingChange(runServerUpdate);
+        } catch {
+            return { type: StripeCheckoutShippingChangeResultType.REJECT };
+        }
+    }
+
+    private async _syncCheckoutSessionShippingChange(
+        runServerUpdate: StripeCheckoutShippingRateChangeEvent['runServerUpdate'],
+    ): Promise<StripeCheckoutShippingChangeResult> {
+        const result = await runServerUpdate(() => this._loadCheckoutSessionPaymentMethod());
+        const { type, error } = result || {};
+
+        return error || type === StripeLoadActionsResultType.ERROR
+            ? { type: StripeCheckoutShippingChangeResultType.REJECT }
+            : { type: StripeCheckoutShippingChangeResultType.ACCEPT };
+    }
+
+    private _getShippingOptionIdByRate({
+        displayName,
+    }: StripeLinkV2ShippingRate): string | undefined {
+        const { availableShippingOptions = [] } =
+            this.paymentIntegrationService.getState().getConsignments()?.[0] || {};
+
+        // INFO: Stripe generates its own rate ids for Checkout Session rates, so the rate is matched by display name
+        return availableShippingOptions.find(
+            ({ description }) => description.trim() === displayName,
+        )?.id;
     }
 
     private _onCancel() {
@@ -287,6 +428,102 @@ export default class StripeLinkV2ButtonStrategy implements CheckoutButtonStrateg
         }
 
         return Promise.resolve();
+    }
+
+    private async _onCheckoutSessionConfirm(event: StripeEventType, methodId: string) {
+        if (!('billingDetails' in event) || !('shippingAddress' in event)) {
+            return;
+        }
+
+        await this.stripeIntegrationService.verifyCheckoutSpamProtection();
+        await this._updateShippingAndBillingAddress(event);
+        await this._syncCheckoutSession();
+
+        const stripeActions = await this._getStripeCheckoutActionsOrThrow();
+
+        // INFO: updateShippingOption can't be called inside the shippingratechange handler (it deadlocks),
+        // so the selected rate is applied to the session here, before the order is submitted
+        await this.stripeIntegrationService.selectCheckoutSessionShippingOption(stripeActions);
+        await this.paymentIntegrationService.submitOrder();
+
+        const { id: checkoutSessionId } = await stripeActions.getSession();
+
+        try {
+            await this.paymentIntegrationService.submitPayment(
+                this._getPaymentPayload(methodId, checkoutSessionId),
+            );
+        } catch (error) {
+            // INFO: the additional action flow completes the checkout on its own
+            await this._processCheckoutSessionAdditionalAction(error, event, methodId);
+
+            return;
+        }
+
+        // INFO: the payment was accepted without an additional action, so the order is paid
+        await this._completeCheckoutFlow();
+    }
+
+    private async _processCheckoutSessionAdditionalAction(
+        error: unknown,
+        event: StripeLinkV2Event,
+        methodId: string,
+    ): Promise<void> {
+        if (
+            !isRequestError(error) ||
+            !this.stripeIntegrationService.isAdditionalActionError(error.body.errors)
+        ) {
+            throw error;
+        }
+
+        const { redirect_url } = error.body.additional_action_required.data;
+        const stripeActions = await this._getStripeCheckoutActionsOrThrow();
+
+        const { session, error: stripeError } = await stripeActions.confirm({
+            expressCheckoutConfirmEvent: event,
+            redirect: StripeStringConstants.IF_REQUIRED,
+            returnUrl: redirect_url,
+        });
+
+        if (stripeError || !session) {
+            throw new PaymentMethodFailedError(stripeError?.message);
+        }
+
+        try {
+            this._toggleLoadingIndicator(true);
+            await this.paymentIntegrationService.submitPayment(
+                this._getPaymentPayload(methodId, session.id),
+            );
+            await this._completeCheckoutFlow();
+        } catch {
+            this.stripeIntegrationService.throwPaymentConfirmationProceedMessage();
+        } finally {
+            this._toggleLoadingIndicator(false);
+        }
+    }
+
+    private async _getStripeCheckoutActionsOrThrow(): Promise<StripeCheckoutSessionActions> {
+        if (!this._stripeCheckout) {
+            throw new NotInitializedError(NotInitializedErrorType.PaymentNotInitialized);
+        }
+
+        const { actions, error } = await this._stripeCheckout.loadActions();
+
+        if (!actions || error) {
+            throw new PaymentMethodFailedError(error?.message);
+        }
+
+        return actions;
+    }
+
+    private async _syncCheckoutSession(): Promise<void> {
+        const stripeActions = await this._getStripeCheckoutActionsOrThrow();
+        const { type, error } = await stripeActions.runServerUpdate(() =>
+            this._loadCheckoutSessionPaymentMethod(),
+        );
+
+        if (error || type === StripeLoadActionsResultType.ERROR) {
+            throw new PaymentMethodFailedError(error?.message);
+        }
     }
 
     private async _updateShippingAndBillingAddress(event: StripeLinkV2Event) {
@@ -474,6 +711,49 @@ export default class StripeLinkV2ButtonStrategy implements CheckoutButtonStrateg
         return !!lineItems?.physicalItems.length;
     }
 
+    private _isCheckoutSessionExperimentOn(
+        initializationData: StripeInitializationData,
+        methodId: string,
+        clientToken?: string,
+    ): clientToken is string {
+        return this._isCheckoutSessionMethod(initializationData, methodId) && !!clientToken;
+    }
+
+    private _isCheckoutSessionTokenMissing({
+        id,
+        initializationData,
+        clientToken,
+    }: PaymentMethod<StripeInitializationData>): boolean {
+        return this._isCheckoutSessionMethod(initializationData, id) && !clientToken;
+    }
+
+    private _isCheckoutSessionMethod(
+        initializationData: StripeInitializationData | undefined,
+        methodId: string,
+    ): boolean {
+        return (
+            !!initializationData?.migrateLinkButtonToCheckoutSession &&
+            methodId === StripePaymentMethodType.CHECKOUT_SESSION
+        );
+    }
+
+    private _isCheckoutSessionToken(clientToken?: string): clientToken is string {
+        return !!clientToken?.startsWith('cs_');
+    }
+
+    private _loadCheckoutSessionPaymentMethod() {
+        const gatewayId = this._gatewayId;
+        const methodId = this._cachedMethodId;
+
+        if (!gatewayId || !methodId) {
+            throw new NotInitializedError(NotInitializedErrorType.PaymentNotInitialized);
+        }
+
+        return this.paymentIntegrationService.loadPaymentMethod(gatewayId, {
+            params: { method: methodId },
+        });
+    }
+
     private async _updateDisplayedPrice() {
         if (this._stripeElements) {
             this._stripeElements.update({
@@ -630,19 +910,26 @@ export default class StripeLinkV2ButtonStrategy implements CheckoutButtonStrateg
             );
 
         if (stripePaymentMethod) {
-            return stripePaymentMethod;
+            this._cachedMethodId = stripePaymentMethod.id;
+
+            if (!this._isCheckoutSessionTokenMissing(stripePaymentMethod)) {
+                return stripePaymentMethod;
+            }
         }
 
-        const { initializationData } =
-            state.getPaymentMethodOrThrow<StripeInitializationData>(gatewayId);
-        const methodId = initializationData?.checkoutSessionEnabled
-            ? StripePaymentMethodType.CHECKOUT_SESSION
-            : StripePaymentMethodType.OCS;
+        if (!this._cachedMethodId) {
+            const { initializationData } =
+                state.getPaymentMethodOrThrow<StripeInitializationData>(gatewayId);
+
+            this._cachedMethodId = initializationData?.checkoutSessionEnabled
+                ? StripePaymentMethodType.CHECKOUT_SESSION
+                : StripePaymentMethodType.OCS;
+        }
 
         state = await this.paymentIntegrationService.loadPaymentMethod(gatewayId, {
-            params: { method: methodId },
+            params: { method: this._cachedMethodId },
         });
 
-        return state.getPaymentMethodOrThrow(methodId, gatewayId);
+        return state.getPaymentMethodOrThrow(this._cachedMethodId, gatewayId);
     }
 }
