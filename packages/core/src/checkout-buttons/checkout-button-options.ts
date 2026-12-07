@@ -29,6 +29,12 @@ export interface BaseCheckoutButtonInitializeOptions extends CheckoutButtonOptio
     currencyCode?: string;
 
     /**
+     * A callback that gets called when the button is rendered and ready.
+     * Providers that do not support it ignore it.
+     */
+    onReady?: () => void;
+
+    /**
      * The options that are required to facilitate PayPal. They can be omitted
      * unless you need to support Paypal.
      */
