@@ -1634,7 +1634,7 @@ describe('StripeLinkV2CustomerStrategy', () => {
                 });
 
                 const result = await emit(StripeElementEvent.SHIPPING_RATE_CHANGE, {
-                    rate: { id: 'stripe-rate', amount: 500, displayName: 'Standard' },
+                    rate: { id: 'stripe-rate', amount: '500', displayName: 'Standard' },
                     runServerUpdate,
                 });
 
@@ -1666,7 +1666,7 @@ describe('StripeLinkV2CustomerStrategy', () => {
                 });
 
                 const result = await emit(StripeElementEvent.SHIPPING_RATE_CHANGE, {
-                    rate: { id: 'stripe-rate', amount: 500, displayName: 'Standard' },
+                    rate: { id: 'stripe-rate', amount: '500', displayName: 'Standard' },
                     runServerUpdate,
                 });
 
@@ -1692,8 +1692,8 @@ describe('StripeLinkV2CustomerStrategy', () => {
             const sessionWithRates = {
                 id: 'cs_test_123',
                 shippingOptions: [
-                    { id: 'rate-1', amount: 500, displayName: 'Standard' },
-                    { id: 'rate-2', amount: 1500, displayName: 'Express' },
+                    { id: 'rate-1', amount: '500', displayName: 'Standard' },
+                    { id: 'rate-2', amount: '1500', displayName: 'Express' },
                 ],
             };
 
@@ -1751,7 +1751,7 @@ describe('StripeLinkV2CustomerStrategy', () => {
             it('does not submit the order when the selected rate is not found in the session', async () => {
                 jest.spyOn(stripeActions, 'getSession').mockResolvedValue({
                     ...sessionWithRates,
-                    shippingOptions: [{ id: 'rate-1', amount: 500, displayName: 'Standard' }],
+                    shippingOptions: [{ id: 'rate-1', amount: '500', displayName: 'Standard' }],
                 } as any);
 
                 await expect(confirm()).rejects.toThrow(PaymentMethodFailedError);

@@ -436,7 +436,10 @@ export default class StripeLinkV2CustomerStrategy implements CustomerStrategy {
     }
 
     private async _onCheckoutSessionConfirm(event: StripeEventType, methodId: string) {
-        if (!('billingDetails' in event) || !('shippingAddress' in event)) {
+        if (
+            !('billingDetails' in event) ||
+            (this._shouldRequireShippingAddress() && !('shippingAddress' in event))
+        ) {
             return;
         }
 

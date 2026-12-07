@@ -535,8 +535,8 @@ export interface StripeCheckoutSessionTotal {
 
 export interface StripeCheckoutSessionShippingOption {
     id: string;
-    amount: number;
-    displayName: string;
+    amount: string;
+    displayName?: string;
 }
 
 export interface StripeCheckoutSession {
