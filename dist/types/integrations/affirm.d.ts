@@ -23,12 +23,12 @@ declare interface AffirmAddress {
         full?: string;
     };
     address: {
-        line1: string;
-        line2?: string;
+        street1: string;
+        street2?: string;
         city: string;
-        state: string;
-        zipcode: string;
-        country?: string;
+        region1_code?: string;
+        postal_code: string;
+        country_code: string;
     };
     phone_number?: string;
     email?: string;
@@ -45,6 +45,13 @@ declare interface AffirmCheckout {
     init(): void;
 }
 
+declare interface AffirmConfig {
+    public_api_key: string;
+    script: string;
+    locale: string;
+    country_code: string;
+}
+
 declare type AffirmDiscount = Record<string, {
     discount_amount: number;
     discount_display_name: string;
@@ -56,6 +63,7 @@ declare interface AffirmFailResponse {
 
 declare interface AffirmHostWindow extends Window {
     affirm?: Affirm;
+    _affirm_config?: AffirmConfig;
 }
 
 declare interface AffirmItem {
@@ -82,6 +90,7 @@ declare class AffirmPaymentStrategy implements PaymentStrategy {
     private getShippingType;
     private getBillingAddress;
     private getShippingAddress;
+    private getAddress;
     private getItems;
     private getDiscounts;
     private getCategories;
@@ -111,12 +120,13 @@ declare interface AffirmRequestData {
     shipping_amount: number;
     tax_amount: number;
     total: number;
+    currency: string;
 }
 
 declare class AffirmScriptLoader {
     affirmWindow: AffirmHostWindow;
     constructor(affirmWindow?: AffirmHostWindow);
-    load(apikey?: string, testMode?: boolean): Promise<Affirm>;
+    load(apikey?: string, testMode?: boolean, locale?: string, countryCode?: string): Promise<Affirm>;
 }
 
 declare interface AffirmSuccessResponse {

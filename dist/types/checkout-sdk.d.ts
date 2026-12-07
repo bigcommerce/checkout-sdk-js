@@ -3567,10 +3567,12 @@ declare class CheckoutService {
      * Searches the addresses in the signed-in B2B customer's company address book.
      *
      * The search is performed by the storefront GraphQL API and the payload is
-     * returned as-is, without being persisted into the checkout state. Results
-     * are ordered by creation date, newest first. A B2B token must be loaded
-     * via `getB2BToken` beforehand, otherwise the returned promise rejects
-     * with a `MissingDataError`.
+     * returned without being persisted into the checkout state. Each address's
+     * `company` is the company name saved on the address, falling back to the
+     * active company's name when the address has none, or `null` when neither
+     * is set. Results are ordered by creation date, newest first. A B2B token
+     * must be loaded via `getB2BToken` beforehand, otherwise the returned
+     * promise rejects with a `MissingDataError`.
      *
      * ```js
      * await service.getB2BToken();
@@ -7210,66 +7212,6 @@ declare interface LinkStyles extends InlineElementStyles {
 
 declare type Locales = Record<string, string>;
 
-/**
- * A set of options that are required to initialize the Mollie payment method.
- *
- * Once Mollie payment is initialized, credit card form fields are provided by the
- * payment provider as IFrames, these will be inserted into the current page. These
- * options provide a location and styling for each of the form fields.
- *
- * ```js
- * service.initializePayment({
- *      methodId: 'mollie',
- *      mollie: {
- *          containerId: 'container',
- *          cardNumberId: '',
- *          cardHolderId: '',
- *          cardCvcId: '',
- *          cardExpiryId: '',
- *          styles : {
- *              base: {
- *                  color: '#fff'
- *              }
- *          }
- *      }
- * });
- * ```
- */
-declare interface MolliePaymentInitializeOptions {
-    /**
-     * ContainerId is use in Mollie for determined either its showing or not the
-     * container, because when Mollie has Vaulted Instruments it gets hide,
-     * and shows an error because can't mount Provider Components
-     */
-    containerId?: string;
-    /**
-     * The location to insert Mollie Component
-     */
-    cardNumberId: string;
-    /**
-     * The location to insert Mollie Component
-     */
-    cardHolderId: string;
-    /**
-     * The location to insert Mollie Component
-     */
-    cardCvcId: string;
-    /**
-     * The location to insert Mollie Component
-     */
-    cardExpiryId: string;
-    /**
-     * A set of styles required for the mollie components
-     */
-    styles: object;
-    /**
-     * Hosted Form Validation Options
-     */
-    form?: HostedFormOptions;
-    unsupportedMethodMessage?: string;
-    disableButton(disabled: boolean): void;
-}
-
 declare interface MutationObeserverCreator {
     prototype: MutationObserver;
     new (callback: MutationCallback): MutationObserver;
@@ -7389,7 +7331,7 @@ declare interface OrderPayment {
     amount: number;
 }
 
-declare type OrderPaymentInstrument = WithBankAccountInstrument | WithEcpInstrument | WithSepaInstrument | WithPayByBankInstrument | WithIdealInstrument | CreditCardInstrument | HostedInstrument | HostedCreditCardInstrument | HostedVaultedInstrument | NonceInstrument | VaultedInstrument | (CreditCardInstrument & WithDocumentInstrument) | (CreditCardInstrument & WithCheckoutcomFawryInstrument) | (CreditCardInstrument & WithCheckoutcomSEPAInstrument) | (CreditCardInstrument & WithIdealInstrument) | (HostedInstrument & WithMollieIssuerInstrument) | WithAccountCreation;
+declare type OrderPaymentInstrument = WithBankAccountInstrument | WithEcpInstrument | WithSepaInstrument | WithPayByBankInstrument | WithIdealInstrument | CreditCardInstrument | HostedInstrument | HostedCreditCardInstrument | HostedVaultedInstrument | NonceInstrument | VaultedInstrument | (CreditCardInstrument & WithDocumentInstrument) | (CreditCardInstrument & WithCheckoutcomFawryInstrument) | (CreditCardInstrument & WithCheckoutcomSEPAInstrument) | (CreditCardInstrument & WithIdealInstrument) | WithAccountCreation;
 
 /**
  * An object that contains the payment information required for submitting an
@@ -7514,7 +7456,7 @@ declare class PaymentHumanVerificationHandler {
     private _isPaymentHumanVerificationRequest;
 }
 
-declare type PaymentInitializeOptions = BasePaymentInitializeOptions & WithAdyenV3PaymentInitializeOptions & WithAdyenV2PaymentInitializeOptions & WithAmazonPayV2PaymentInitializeOptions & WithApplePayPaymentInitializeOptions & WithBigCommercePaymentsPaymentInitializeOptions & WithBigCommercePaymentsFastlanePaymentInitializeOptions & WithBigCommercePaymentsPayLaterPaymentInitializeOptions & WithBigCommercePaymentsRatePayPaymentInitializeOptions & WithBigCommercePaymentsCreditCardsPaymentInitializeOptions & WithBigCommercePaymentsInvoicesPaymentInitializeOptions & WithBigCommercePaymentsAlternativeMethodsPaymentInitializeOptions & WithBigCommercePaymentsRedirectAlternativeMethodsPaymentInitializeOptions & WithBigCommercePaymentsVenmoPaymentInitializeOptions & WithBlueSnapDirectAPMPaymentInitializeOptions & WithBlueSnapV2PaymentInitializeOptions & WithBoltPaymentInitializeOptions & WithBraintreeAchPaymentInitializeOptions & WithBraintreePaypalPaymentInitializeOptions & WithBraintreeLocalMethodsPaymentInitializeOptions & WithBraintreeFastlanePaymentInitializeOptions & WithBraintreeCreditCardPaymentInitializeOptions & WithCreditCardPaymentInitializeOptions & WithGooglePayPaymentInitializeOptions & WithMolliePaymentInitializeOptions & WithPayPalCommercePaymentInitializeOptions & WithPayPalCommerceCreditPaymentInitializeOptions & WithPayPalCommerceVenmoPaymentInitializeOptions & WithPayPalCommerceAlternativeMethodsPaymentInitializeOptions & WithPayPalCommerceCreditCardsPaymentInitializeOptions & WithPayPalCommerceRatePayPaymentInitializeOptions & WithPayPalCommerceFastlanePaymentInitializeOptions & WithPaypalExpressPaymentInitializeOptions & WithSquareV2PaymentInitializeOptions & WithStripeV3PaymentInitializeOptions & WithStripeUPEPaymentInitializeOptions & WithStripeOCSPaymentInitializeOptions & WithWorldpayAccessPaymentInitializeOptions;
+declare type PaymentInitializeOptions = BasePaymentInitializeOptions & WithAdyenV3PaymentInitializeOptions & WithAdyenV2PaymentInitializeOptions & WithAmazonPayV2PaymentInitializeOptions & WithApplePayPaymentInitializeOptions & WithBigCommercePaymentsPaymentInitializeOptions & WithBigCommercePaymentsFastlanePaymentInitializeOptions & WithBigCommercePaymentsPayLaterPaymentInitializeOptions & WithBigCommercePaymentsRatePayPaymentInitializeOptions & WithBigCommercePaymentsCreditCardsPaymentInitializeOptions & WithBigCommercePaymentsInvoicesPaymentInitializeOptions & WithBigCommercePaymentsAlternativeMethodsPaymentInitializeOptions & WithBigCommercePaymentsRedirectAlternativeMethodsPaymentInitializeOptions & WithBigCommercePaymentsVenmoPaymentInitializeOptions & WithBlueSnapDirectAPMPaymentInitializeOptions & WithBlueSnapV2PaymentInitializeOptions & WithBoltPaymentInitializeOptions & WithBraintreeAchPaymentInitializeOptions & WithBraintreePaypalPaymentInitializeOptions & WithBraintreeLocalMethodsPaymentInitializeOptions & WithBraintreeFastlanePaymentInitializeOptions & WithBraintreeCreditCardPaymentInitializeOptions & WithCreditCardPaymentInitializeOptions & WithGooglePayPaymentInitializeOptions & WithPayPalCommercePaymentInitializeOptions & WithPayPalCommerceCreditPaymentInitializeOptions & WithPayPalCommerceVenmoPaymentInitializeOptions & WithPayPalCommerceAlternativeMethodsPaymentInitializeOptions & WithPayPalCommerceCreditCardsPaymentInitializeOptions & WithPayPalCommerceRatePayPaymentInitializeOptions & WithPayPalCommerceFastlanePaymentInitializeOptions & WithPaypalExpressPaymentInitializeOptions & WithSquareV2PaymentInitializeOptions & WithStripeV3PaymentInitializeOptions & WithStripeUPEPaymentInitializeOptions & WithStripeOCSPaymentInitializeOptions & WithWorldpayAccessPaymentInitializeOptions;
 
 declare type PaymentInstrument = CardInstrument | AccountInstrument;
 
@@ -8675,6 +8617,7 @@ declare interface SearchArea {
 declare type SearchCompanyAddressesQuery = {
     customer?: {
         activeCompany?: {
+            companyName?: string | null;
             addresses: {
                 edges?: Array<{
                     node: {
@@ -8695,6 +8638,28 @@ declare type SearchCompanyAddressesQuery = {
                         isDefaultBilling?: boolean | null;
                         isShipping?: boolean | null;
                         isBilling?: boolean | null;
+                        company?: string | null;
+                        extraFields: Array<{
+                            __typename: 'MultilineTextExtraFieldValue';
+                            multilineText: string;
+                            name: string;
+                            fieldEntityId?: number | null;
+                        } | {
+                            __typename: 'MultipleChoiceExtraFieldValue';
+                            value: string;
+                            name: string;
+                            fieldEntityId?: number | null;
+                        } | {
+                            __typename: 'NumberExtraFieldValue';
+                            number: any;
+                            name: string;
+                            fieldEntityId?: number | null;
+                        } | {
+                            __typename: 'TextExtraFieldValue';
+                            text: string;
+                            name: string;
+                            fieldEntityId?: number | null;
+                        }>;
                     };
                 }> | null;
                 pageInfo: {
@@ -9869,19 +9834,6 @@ declare type WithGooglePayPaymentInitializeOptions = {
 
 declare interface WithIdealInstrument {
     bic: string;
-}
-
-declare interface WithMollieIssuerInstrument {
-    issuer: string;
-    shopper_locale: string;
-}
-
-declare interface WithMolliePaymentInitializeOptions {
-    /**
-     * The options that are required to initialize the Mollie payment
-     * method. They can be omitted unless you need to support Mollie.
-     */
-    mollie?: MolliePaymentInitializeOptions;
 }
 
 declare interface WithPayPalCommerceAlternativeMethodsPaymentInitializeOptions {

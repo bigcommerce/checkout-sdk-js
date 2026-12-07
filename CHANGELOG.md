@@ -2,6 +2,20 @@
 
 All notable changes to this project will be documented in this file. See [standard-version](https://github.com/conventional-changelog/standard-version) for commit guidelines.
 
+## [1.1003.0](https://github.com/bigcommerce/checkout-sdk-js/compare/v1.1002.2...v1.1003.0) (2026-12-07)
+
+
+### Features
+
+* **payment:** PI-5492 [Mollie][FE] Remove the code ([#3495](https://github.com/bigcommerce/checkout-sdk-js/issues/3495)) ([b56752e](https://github.com/bigcommerce/checkout-sdk-js/commit/b56752e74e0734c2b8116f66081d7335ca3e85a5))
+* **payment:** PI-5831 Send the Affirm market, locale and currency for Canada and UK checkouts ([#3488](https://github.com/bigcommerce/checkout-sdk-js/issues/3488)) ([d6f2ea1](https://github.com/bigcommerce/checkout-sdk-js/commit/d6f2ea1de3b74cff239c44254a6a874edf0dc856))
+* **payments:** PAYPAL-7407 Use braintree.googlepay as paymentWalletData.providerId for Braintree Google Pay ([#3504](https://github.com/bigcommerce/checkout-sdk-js/issues/3504)) ([0053334](https://github.com/bigcommerce/checkout-sdk-js/commit/005333457b6c158baa2bd8f50e6e17e6d5146faf))
+
+
+### Bug Fixes
+
+* **payment:** skip Stripe Link button mount when its container is removed ([#3500](https://github.com/bigcommerce/checkout-sdk-js/issues/3500)) ([76da80a](https://github.com/bigcommerce/checkout-sdk-js/commit/76da80a59a96c5f112786b022a5526a128d5e763))
+
 ### [1.1002.2](https://github.com/bigcommerce/checkout-sdk-js/compare/v1.1002.1...v1.1002.2) (2026-11-25)
 
 ### [1.1002.1](https://github.com/bigcommerce/checkout-sdk-js/compare/v1.1002.0...v1.1002.1) (2026-11-19)
