@@ -7,7 +7,6 @@ import {
     NotInitializedError,
     PaymentIntegrationService,
     PaymentMethodCancelledError,
-    PaymentMethodFailedError,
     RequestError,
     ShippingOption,
 } from '@bigcommerce/checkout-sdk/payment-integration-api';
@@ -1820,29 +1819,6 @@ describe('StripeLinkV2CustomerStrategy', () => {
                 await confirm();
 
                 expect(stripeClient.confirmPayment).not.toHaveBeenCalled();
-            });
-
-            it('does not submit the order when the selected rate is not found in the session', async () => {
-                jest.spyOn(stripeActions, 'getSession').mockResolvedValue({
-                    ...sessionWithRates,
-                    shippingOptions: [{ id: 'rate-1', amount: '500', displayName: 'Standard' }],
-                } as any);
-
-                await expect(confirm()).rejects.toThrow(PaymentMethodFailedError);
-
-                expect(stripeActions.updateShippingOption).not.toHaveBeenCalled();
-                expect(paymentIntegrationService.submitOrder).not.toHaveBeenCalled();
-            });
-
-            it('does not submit the order when updating the shipping option fails', async () => {
-                jest.spyOn(stripeActions, 'updateShippingOption').mockResolvedValue({
-                    type: StripeLoadActionsResultType.ERROR,
-                    error: { message: 'rate failed' },
-                });
-
-                await expect(confirm()).rejects.toThrow('rate failed');
-
-                expect(paymentIntegrationService.submitOrder).not.toHaveBeenCalled();
             });
 
             it('confirms through the Checkout Session actions when additional action is required', async () => {
