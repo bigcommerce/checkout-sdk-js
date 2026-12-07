@@ -115,7 +115,7 @@ describe('GooglePayBraintreeWalletGateway', () => {
 
             expect(redirectData).toEqual({
                 paymentWalletData: {
-                    providerId: 'googlepaybraintree',
+                    providerId: 'braintree.googlepay',
                     providerOrderId: 'braintree-nonce',
                 },
                 queryParams: [
