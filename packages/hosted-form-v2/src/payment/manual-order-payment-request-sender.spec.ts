@@ -6,6 +6,7 @@ import { HostedInputValues } from '../iframe-content';
 
 import {
     InstrumentType,
+    invoicePaymentMethod,
     manualPaymentMethod,
     OfflinePaymentMethods,
     OfflinePaymentMethodTypes,
@@ -179,5 +180,114 @@ describe('ManualOrderPaymentRequestSender', () => {
                 },
             }),
         );
+    });
+
+    describe('invoice payment', () => {
+        beforeEach(() => {
+            requestInitializationData.paymentMethodId = invoicePaymentMethod;
+            instrumentFormData = {};
+            (requestSender.post as jest.Mock).mockResolvedValue(response);
+        });
+
+        it('sends net terms and reference inside the manual_invoice instrument', async () => {
+            requestInitializationData.invoiceOptions = { netTerms: 'NET_30', reference: 'PO-123' };
+
+            const result = await manualOrderPaymentRequestSender.submitPayment(
+                requestInitializationData,
+                instrumentFormData,
+            );
+
+            expect(result).toBe(response);
+            expect(requestSender.post).toHaveBeenCalledWith(
+                `${paymentOrigin}/payments`,
+                expect.objectContaining({
+                    headers: {
+                        Accept: ContentType.Json,
+                        'Content-Type': ContentType.Json,
+                        'X-Payment-Session-Token': pstToken,
+                    },
+                    body: {
+                        instrument: {
+                            type: InstrumentType.ManualInvoice,
+                            net_terms: 'NET_30',
+                            reference: 'PO-123',
+                        },
+                        payment_method_id: invoicePaymentMethod,
+                        form_nonce: undefined,
+                    },
+                }),
+            );
+        });
+
+        it('trims whitespace around the reference', async () => {
+            requestInitializationData.invoiceOptions = {
+                netTerms: 'NET_30',
+                reference: '  PO-123  ',
+            };
+
+            await manualOrderPaymentRequestSender.submitPayment(
+                requestInitializationData,
+                instrumentFormData,
+            );
+
+            expect(requestSender.post).toHaveBeenCalledWith(
+                `${paymentOrigin}/payments`,
+                expect.objectContaining({
+                    body: {
+                        instrument: {
+                            type: InstrumentType.ManualInvoice,
+                            net_terms: 'NET_30',
+                            reference: 'PO-123',
+                        },
+                        payment_method_id: invoicePaymentMethod,
+                        form_nonce: undefined,
+                    },
+                }),
+            );
+        });
+
+        it.each(['', '   '])('omits a blank reference (%j)', async (reference) => {
+            requestInitializationData.invoiceOptions = {
+                netTerms: 'DUE_ON_RECEIPT',
+                reference,
+            };
+
+            await manualOrderPaymentRequestSender.submitPayment(
+                requestInitializationData,
+                instrumentFormData,
+            );
+
+            expect(requestSender.post).toHaveBeenCalledWith(
+                `${paymentOrigin}/payments`,
+                expect.objectContaining({
+                    body: {
+                        instrument: {
+                            type: InstrumentType.ManualInvoice,
+                            net_terms: 'DUE_ON_RECEIPT',
+                        },
+                        payment_method_id: invoicePaymentMethod,
+                        form_nonce: undefined,
+                    },
+                }),
+            );
+        });
+
+        it('sends a bare manual_invoice instrument without invoice options', async () => {
+            await manualOrderPaymentRequestSender.submitPayment(
+                requestInitializationData,
+                instrumentFormData,
+            );
+
+            expect(requestSender.post).toHaveBeenCalledWith(
+                `${paymentOrigin}/payments`,
+                expect.objectContaining({
+                    body: {
+                        instrument: { type: InstrumentType.ManualInvoice },
+                        payment_method_id: invoicePaymentMethod,
+                        form_nonce: undefined,
+                    },
+                }),
+            );
+        });
     });
 });

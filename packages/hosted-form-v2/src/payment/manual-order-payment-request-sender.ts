@@ -8,6 +8,7 @@ import { isOfflinePaymentMethodId } from '../utils';
 import {
     Instrument,
     InstrumentType,
+    invoicePaymentMethod,
     manualPaymentMethod,
     offlinePaymentMethodTypeMap,
 } from './Instrument';
@@ -20,7 +21,7 @@ export class ManualOrderPaymentRequestSender {
         instrumentFormData: HostedInputValues,
         nonce?: string,
     ): Promise<Response<unknown>> {
-        const { paymentMethodId, paymentSessionToken } = requestInitializationData;
+        const { paymentMethodId, paymentSessionToken, invoiceOptions } = requestInitializationData;
 
         let instrument: Instrument;
 
@@ -33,6 +34,14 @@ export class ManualOrderPaymentRequestSender {
             instrument = {
                 type: InstrumentType.ManualPayment,
                 note: instrumentFormData.note ?? '',
+            };
+        } else if (paymentMethodId === invoicePaymentMethod) {
+            const reference = invoiceOptions?.reference?.trim();
+
+            instrument = {
+                type: InstrumentType.ManualInvoice,
+                ...(invoiceOptions?.netTerms ? { net_terms: invoiceOptions.netTerms } : {}),
+                ...(reference ? { reference } : {}),
             };
         } else if (isOfflinePaymentMethodId(paymentMethodId)) {
             instrument = {

@@ -182,7 +182,10 @@ export default class HostedField {
                 }
 
                 if (event.payload.error.message) {
-                    throw new Error(event.payload.error.message);
+                    // Keep the code so the host can map it to its own copy; the message is the server text.
+                    throw Object.assign(new Error(event.payload.error.message), {
+                        code: event.payload.error.code,
+                    });
                 }
 
                 throw new Error(event.payload.error.code);

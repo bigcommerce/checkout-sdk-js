@@ -1,10 +1,13 @@
 export enum InstrumentType {
     Card = 'card',
+    ManualInvoice = 'manual_invoice',
     ManualPayment = 'manual_payment',
     TokenizedCard = 'tokenized_card',
 }
 
 export const manualPaymentMethod = 'bigcommerce.manual_payment';
+
+export const invoicePaymentMethod = 'bigcommerce_payments.invoice';
 
 export enum OfflinePaymentMethods {
     BankDeposit = 'bigcommerce_offline.bank_deposit',
@@ -47,6 +50,12 @@ interface ManualPaymentInstrument {
     note: string;
 }
 
+interface ManualInvoiceInstrument {
+    type: InstrumentType.ManualInvoice;
+    net_terms?: string;
+    reference?: string;
+}
+
 interface OfflinePaymentInstrument {
     type: OfflinePaymentMethodTypes;
 }
@@ -58,6 +67,7 @@ interface TokenizedCardInstrument {
 
 export type Instrument =
     | CardInstrument
+    | ManualInvoiceInstrument
     | ManualPaymentInstrument
     | OfflinePaymentInstrument
     | TokenizedCardInstrument;

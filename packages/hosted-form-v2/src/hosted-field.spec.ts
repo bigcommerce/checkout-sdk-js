@@ -297,6 +297,25 @@ describe('HostedField', () => {
         );
     });
 
+    it('keeps the error code when a manual order submission fails with a server message', async () => {
+        jest.spyOn(eventPoster, 'post').mockRejectedValue({
+            type: HostedInputEventType.SubmitManualOrderFailed,
+            payload: {
+                error: { code: 'invoice_billing_email_required', message: 'Email is required' },
+            },
+        });
+
+        await expect(
+            controlPannelField.submitManualOrderForm({
+                paymentMethodId: 'bigcommerce_payments.invoice',
+                paymentSessionToken: '123123123',
+            }),
+        ).rejects.toMatchObject({
+            message: 'Email is required',
+            code: 'invoice_billing_email_required',
+        });
+    });
+
     it('ensures presence of iframe during submission', async () => {
         field.attach();
 
