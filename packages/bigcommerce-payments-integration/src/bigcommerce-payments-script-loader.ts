@@ -16,19 +16,15 @@ import {
     PayPalSDK,
 } from './bigcommerce-payments-types';
 
-interface LoadedSdkDetails {
-    currency?: string;
-    clientMetadataId?: string;
-}
-
 export default class BigCommercePaymentsScriptLoader {
     // Set by the load whose script created the SDK; a repeat load of a cached URL doesn't re-run the script.
-    private static sdkDetails = new WeakMap<PayPalSDK, LoadedSdkDetails>();
+    private static clientMetadataIds = new WeakMap<PayPalSDK, string | undefined>();
 
     // The SDK charges in the currency it was loaded with, and a shopper can switch currency at checkout.
     // The script loader caches scripts by URL, so a URL it loaded before is not run again, even on a
     // forced load: keep the SDK each URL created to switch back to it. Kept per script loader, since
     // its cache decides whether a script runs again.
+    private static sdkCurrencies = new WeakMap<PayPalSDK, string>();
     private static sdksByScriptLoader = new WeakMap<ScriptLoader, Map<string, PayPalSDK>>();
 
     private window: BigCommercePaymentsHostWindow;
@@ -55,7 +51,7 @@ export default class BigCommercePaymentsScriptLoader {
     }
 
     getClientMetadataId(paypalSdk: PayPalSDK): string | undefined {
-        return BigCommercePaymentsScriptLoader.sdkDetails.get(paypalSdk)?.clientMetadataId;
+        return BigCommercePaymentsScriptLoader.clientMetadataIds.get(paypalSdk);
     }
 
     private async loadPayPalSDK(
@@ -64,77 +60,64 @@ export default class BigCommercePaymentsScriptLoader {
     ): Promise<PayPalSDK> {
         const currencyCode = paypalSdkScriptConfig.options.currency;
         const currentSdk = this.window.bigCommercePaymentsPayPalSDK;
-        const currentSdkCurrency =
-            currentSdk && BigCommercePaymentsScriptLoader.sdkDetails.get(currentSdk)?.currency;
-        const isOtherCurrency = !!currentSdkCurrency && currentSdkCurrency !== currencyCode;
+        const currentSdkCurrency = currentSdk
+            ? BigCommercePaymentsScriptLoader.sdkCurrencies.get(currentSdk)
+            : undefined;
+        const isOtherCurrency =
+            currentSdkCurrency !== undefined && currentSdkCurrency !== currencyCode;
 
-        if (currentSdk && !forceLoad && !isOtherCurrency) {
-            return currentSdk;
+        if (!this.window.bigCommercePaymentsPayPalSDK || forceLoad || isOtherCurrency) {
+            const options = this.transformConfig<BigCommercePaymentsScriptParams['options']>(
+                paypalSdkScriptConfig.options,
+            );
+            const attributes = this.transformConfig<BigCommercePaymentsScriptParams['attributes']>(
+                paypalSdkScriptConfig.attributes,
+            );
+
+            const paypalSdkUrl = 'https://www.paypal.com/sdk/js';
+            const scriptQuery = new URLSearchParams(options).toString();
+            const scriptSrc = `${paypalSdkUrl}?${scriptQuery}`;
+
+            await this.scriptLoader.loadScript(scriptSrc, { async: true, attributes });
+
+            const sdkByScriptSrc = this.getSdkByScriptSrc();
+            const sdkCreatedBySrc = sdkByScriptSrc.get(scriptSrc);
+
+            if (this.window.bigCommercePaymentsPayPalSDK !== currentSdk) {
+                // The script ran and created a new SDK
+                if (this.window.bigCommercePaymentsPayPalSDK) {
+                    sdkByScriptSrc.set(scriptSrc, this.window.bigCommercePaymentsPayPalSDK);
+                }
+            } else if (sdkCreatedBySrc) {
+                // A URL loaded before is not run again: switch back to the SDK it created
+                this.window.bigCommercePaymentsPayPalSDK = sdkCreatedBySrc;
+            } else if (isOtherCurrency) {
+                // No SDK for the new currency: don't hand back one that charges in another currency
+                throw new PaymentMethodClientUnavailableError();
+            }
+
+            if (currencyCode && this.window.bigCommercePaymentsPayPalSDK) {
+                BigCommercePaymentsScriptLoader.sdkCurrencies.set(
+                    this.window.bigCommercePaymentsPayPalSDK,
+                    currencyCode,
+                );
+            }
+
+            const loadedSdk = this.window.bigCommercePaymentsPayPalSDK;
+
+            if (loadedSdk && !BigCommercePaymentsScriptLoader.clientMetadataIds.has(loadedSdk)) {
+                BigCommercePaymentsScriptLoader.clientMetadataIds.set(
+                    loadedSdk,
+                    attributes['data-client-metadata-id'],
+                );
+            }
         }
 
-        const options = this.transformConfig<BigCommercePaymentsScriptParams['options']>(
-            paypalSdkScriptConfig.options,
-        );
-        const attributes = this.transformConfig<BigCommercePaymentsScriptParams['attributes']>(
-            paypalSdkScriptConfig.attributes,
-        );
-
-        const paypalSdkUrl = 'https://www.paypal.com/sdk/js';
-        const scriptQuery = new URLSearchParams(options).toString();
-        const scriptSrc = `${paypalSdkUrl}?${scriptQuery}`;
-
-        await this.scriptLoader.loadScript(scriptSrc, { async: true, attributes });
-
-        const loadedSdk = this.getSdkForScriptSrc(scriptSrc, currentSdk, isOtherCurrency);
-
-        this.rememberSdkDetails(loadedSdk, currencyCode, attributes['data-client-metadata-id']);
-
-        return loadedSdk;
-    }
-
-    private getSdkForScriptSrc(
-        scriptSrc: string,
-        previousSdk: PayPalSDK | undefined,
-        isOtherCurrency: boolean,
-    ): PayPalSDK {
-        const windowSdk = this.window.bigCommercePaymentsPayPalSDK;
-
-        if (windowSdk && windowSdk !== previousSdk) {
-            // The script ran and created a new SDK
-            this.getSdkByScriptSrc().set(scriptSrc, windowSdk);
-
-            return windowSdk;
-        }
-
-        const sdkCreatedBySrc = this.getSdkByScriptSrc().get(scriptSrc);
-
-        if (sdkCreatedBySrc) {
-            // A URL loaded before is not run again: switch back to the SDK it created
-            this.window.bigCommercePaymentsPayPalSDK = sdkCreatedBySrc;
-
-            return sdkCreatedBySrc;
-        }
-
-        // Nothing loaded for the requested currency: don't hand back an SDK that charges in another one
-        if (!windowSdk || isOtherCurrency) {
+        if (!this.window.bigCommercePaymentsPayPalSDK) {
             throw new PaymentMethodClientUnavailableError();
         }
 
-        return windowSdk;
-    }
-
-    private rememberSdkDetails(
-        paypalSdk: PayPalSDK,
-        currencyCode?: string,
-        clientMetadataId?: string,
-    ): void {
-        const details = BigCommercePaymentsScriptLoader.sdkDetails.get(paypalSdk);
-
-        // The first load keeps its client metadata id: a cached script isn't run again for a later cart
-        BigCommercePaymentsScriptLoader.sdkDetails.set(paypalSdk, {
-            currency: details?.currency ?? currencyCode,
-            clientMetadataId: details ? details.clientMetadataId : clientMetadataId,
-        });
+        return this.window.bigCommercePaymentsPayPalSDK;
     }
 
     private getSdkByScriptSrc(): Map<string, PayPalSDK> {
