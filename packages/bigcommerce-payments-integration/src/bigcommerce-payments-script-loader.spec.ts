@@ -32,6 +32,7 @@ describe('BigCommercePaymentsScriptLoader', () => {
 
     afterEach(() => {
         (window as BigCommercePaymentsHostWindow).bigCommercePaymentsPayPalSDK = undefined;
+        BigCommercePaymentsScriptLoader.resetLoadedSdks();
     });
 
     it('throws an error if initializationData is missing', async () => {
@@ -131,6 +132,31 @@ describe('BigCommercePaymentsScriptLoader', () => {
 
             expect(await paypalLoader.getPayPalSDK(paymentMethod, 'EUR', true, true)).toBe(eurSdk);
             expect(await paypalLoader.getPayPalSDK(paymentMethod, 'GBP', true, true)).toBe(gbpSdk);
+        });
+
+        it('throws when the script creates no SDK for the new currency', async () => {
+            const usdSdk = getPayPalSDKMock();
+            let runs = 0;
+
+            // Only the first script sets the namespace
+            jest.spyOn(loader, 'loadScript').mockImplementation(() => {
+                runs += 1;
+
+                if (runs === 1) {
+                    (window as BigCommercePaymentsHostWindow).bigCommercePaymentsPayPalSDK = usdSdk;
+                }
+
+                return Promise.resolve();
+            });
+
+            await paypalLoader.getPayPalSDK(paymentMethod, 'USD');
+
+            await expect(paypalLoader.getPayPalSDK(paymentMethod, 'PLN')).rejects.toBeInstanceOf(
+                PaymentMethodClientUnavailableError,
+            );
+            // The USD SDK isn't tagged as PLN: a USD load still reuses it without loading again
+            await expect(paypalLoader.getPayPalSDK(paymentMethod, 'USD')).resolves.toBe(usdSdk);
+            expect(loader.loadScript).toHaveBeenCalledTimes(2);
         });
 
         it('keeps the loaded SDK for the same currency', async () => {
