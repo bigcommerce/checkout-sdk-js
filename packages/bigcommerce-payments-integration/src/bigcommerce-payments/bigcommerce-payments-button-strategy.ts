@@ -31,7 +31,7 @@ export default class BigCommercePaymentsButtonStrategy implements CheckoutButton
     async initialize(
         options: CheckoutButtonInitializeOptions & WithBigCommercePaymentsButtonInitializeOptions,
     ): Promise<void> {
-        const { bigcommerce_payments, containerId, methodId } = options;
+        const { bigcommerce_payments, containerId, methodId, onReady } = options;
 
         const isBuyNowFlow = Boolean(bigcommerce_payments?.buyNowInitializeOptions);
 
@@ -88,7 +88,7 @@ export default class BigCommercePaymentsButtonStrategy implements CheckoutButton
             false,
         );
 
-        this.renderButton(containerId, methodId, bigcommerce_payments);
+        this.renderButton(containerId, methodId, bigcommerce_payments, onReady);
     }
 
     deinitialize(): Promise<void> {
@@ -99,6 +99,7 @@ export default class BigCommercePaymentsButtonStrategy implements CheckoutButton
         containerId: string,
         methodId: string,
         bigcommerce_payments: BigCommercePaymentsButtonInitializeOptions,
+        onReady?: () => void,
     ): void {
         const { buyNowInitializeOptions, style, onComplete, onEligibilityFailure } =
             bigcommerce_payments;
@@ -150,7 +151,7 @@ export default class BigCommercePaymentsButtonStrategy implements CheckoutButton
         const paypalButton = paypalSdk.Buttons(buttonRenderOptions);
 
         if (paypalButton.isEligible()) {
-            paypalButton.render(`#${containerId}`);
+            Promise.resolve(paypalButton.render(`#${containerId}`)).then(() => onReady?.());
         } else if (onEligibilityFailure && typeof onEligibilityFailure === 'function') {
             onEligibilityFailure();
         } else {

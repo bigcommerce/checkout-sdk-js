@@ -32,7 +32,7 @@ export default class BigCommercePaymentsPayLaterButtonStrategy implements Checko
         options: CheckoutButtonInitializeOptions &
             WithBigCommercePaymentsPayLaterButtonInitializeOptions,
     ): Promise<void> {
-        const { bigcommerce_payments_paylater, containerId, methodId } = options;
+        const { bigcommerce_payments_paylater, containerId, methodId, onReady } = options;
         const { buyNowInitializeOptions, currencyCode: providedCurrencyCode } =
             bigcommerce_payments_paylater || {};
 
@@ -92,7 +92,7 @@ export default class BigCommercePaymentsPayLaterButtonStrategy implements Checko
             false,
         );
 
-        this.renderButton(containerId, methodId, bigcommerce_payments_paylater);
+        this.renderButton(containerId, methodId, bigcommerce_payments_paylater, onReady);
     }
 
     deinitialize(): Promise<void> {
@@ -103,6 +103,7 @@ export default class BigCommercePaymentsPayLaterButtonStrategy implements Checko
         containerId: string,
         methodId: string,
         bigcommerce_payments_paylater: BigCommercePaymentsPayLaterButtonInitializeOptions,
+        onReady?: () => void,
     ): void {
         const { buyNowInitializeOptions, style, onComplete, onEligibilityFailure } =
             bigcommerce_payments_paylater;
@@ -156,7 +157,7 @@ export default class BigCommercePaymentsPayLaterButtonStrategy implements Checko
                 const paypalButton = bigCommercePaymentsSdk.Buttons(buttonRenderOptions);
 
                 if (paypalButton.isEligible()) {
-                    paypalButton.render(`#${containerId}`);
+                    Promise.resolve(paypalButton.render(`#${containerId}`)).then(() => onReady?.());
                     hasRenderedSmartButton = true;
                 } else if (onEligibilityFailure && typeof onEligibilityFailure === 'function') {
                     onEligibilityFailure();

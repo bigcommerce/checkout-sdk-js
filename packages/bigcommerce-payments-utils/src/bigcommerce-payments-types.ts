@@ -245,7 +245,7 @@ export interface AllowedPaymentMethods {
  *
  */
 export interface BigCommercePaymentsButtons {
-    render(id: string): void;
+    render(id: string): Promise<void> | void;
     close(): void;
     isEligible(): boolean;
 }
