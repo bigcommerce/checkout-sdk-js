@@ -32,7 +32,6 @@ describe('BigCommercePaymentsScriptLoader', () => {
 
     afterEach(() => {
         (window as BigCommercePaymentsHostWindow).bigCommercePaymentsPayPalSDK = undefined;
-        BigCommercePaymentsScriptLoader.resetLoadedSdks();
     });
 
     it('throws an error if initializationData is missing', async () => {

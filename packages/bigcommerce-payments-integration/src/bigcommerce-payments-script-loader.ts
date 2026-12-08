@@ -26,24 +26,15 @@ export default class BigCommercePaymentsScriptLoader {
     private static sdkDetails = new WeakMap<PayPalSDK, LoadedSdkDetails>();
 
     // The SDK charges in the currency it was loaded with, and a shopper can switch currency at checkout.
-    // The script loader caches scripts by URL, so a URL loaded before is not run again, even on a
-    // forced load: keep the SDK each URL created to switch back to it.
-    private static sdkByScriptSrc = new Map<string, PayPalSDK>();
+    // The script loader caches scripts by URL, so a URL it loaded before is not run again, even on a
+    // forced load: keep the SDK each URL created to switch back to it. Kept per script loader, since
+    // its cache decides whether a script runs again.
+    private static sdksByScriptLoader = new WeakMap<ScriptLoader, Map<string, PayPalSDK>>();
 
     private window: BigCommercePaymentsHostWindow;
 
     constructor(private scriptLoader: ScriptLoader) {
         this.window = window;
-    }
-
-    /**
-     * Clears the SDKs remembered across loader instances. For tests only.
-     *
-     * @internal
-     */
-    static resetLoadedSdks(): void {
-        BigCommercePaymentsScriptLoader.sdkDetails = new WeakMap();
-        BigCommercePaymentsScriptLoader.sdkByScriptSrc.clear();
     }
 
     async getPayPalSDK(
@@ -110,12 +101,12 @@ export default class BigCommercePaymentsScriptLoader {
 
         if (windowSdk && windowSdk !== previousSdk) {
             // The script ran and created a new SDK
-            BigCommercePaymentsScriptLoader.sdkByScriptSrc.set(scriptSrc, windowSdk);
+            this.getSdkByScriptSrc().set(scriptSrc, windowSdk);
 
             return windowSdk;
         }
 
-        const sdkCreatedBySrc = BigCommercePaymentsScriptLoader.sdkByScriptSrc.get(scriptSrc);
+        const sdkCreatedBySrc = this.getSdkByScriptSrc().get(scriptSrc);
 
         if (sdkCreatedBySrc) {
             // A URL loaded before is not run again: switch back to the SDK it created
@@ -144,6 +135,16 @@ export default class BigCommercePaymentsScriptLoader {
             currency: details?.currency ?? currencyCode,
             clientMetadataId: details ? details.clientMetadataId : clientMetadataId,
         });
+    }
+
+    private getSdkByScriptSrc(): Map<string, PayPalSDK> {
+        const sdks =
+            BigCommercePaymentsScriptLoader.sdksByScriptLoader.get(this.scriptLoader) ??
+            new Map<string, PayPalSDK>();
+
+        BigCommercePaymentsScriptLoader.sdksByScriptLoader.set(this.scriptLoader, sdks);
+
+        return sdks;
     }
 
     private getPayPalSdkScriptConfigOrThrow(
