@@ -1396,6 +1396,31 @@ describe('StripeLinkV2ButtonStrategy', () => {
             expect(stripeClient.elements).toHaveBeenCalled();
         });
 
+        it('does not keep the Checkout Session confirm flow after reinitializing on the PaymentIntent path', async () => {
+            await strategy.initialize(initialiseOptions);
+            await strategy.deinitialize();
+
+            jest.spyOn(paymentIntegrationService.getState(), 'getPaymentMethod').mockImplementation(
+                (methodId: string) =>
+                    methodId === 'checkout_session'
+                        ? { ...checkoutSessionMethod, clientToken: 'pi_3UgUI3_secret_abc' }
+                        : undefined,
+            );
+            (element.on as jest.Mock).mockClear();
+
+            await strategy.initialize(initialiseOptions);
+
+            const [, confirmHandler] = (element.on as jest.Mock).mock.calls.find(
+                ([name]) => name === StripeElementEvent.CONFIRM,
+            );
+
+            await confirmHandler(mockStripeAddress).catch(() => undefined);
+
+            expect(
+                stripeIntegrationService.selectCheckoutSessionShippingOption,
+            ).not.toHaveBeenCalled();
+        });
+
         it('falls back to the PaymentIntent path when the experiment value is missing', async () => {
             jest.spyOn(paymentIntegrationService.getState(), 'getPaymentMethod').mockImplementation(
                 (methodId: string) =>
