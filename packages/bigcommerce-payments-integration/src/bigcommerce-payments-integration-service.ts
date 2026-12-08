@@ -377,7 +377,6 @@ export default class BigCommercePaymentsIntegrationService {
         }
     }
 
-    // Currency precedence: explicit argument > currency the shopper selected at checkout > cart currency
     private getSdkCurrencyCode(
         paymentMethod: PaymentMethod<BigCommercePaymentsInitializationData>,
         providedCurrencyCode?: string,
