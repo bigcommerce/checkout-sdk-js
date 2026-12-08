@@ -150,10 +150,11 @@ describe('BigCommercePaymentsScriptLoader', () => {
 
             await paypalLoader.getPayPalSDK(paymentMethod, 'USD');
 
-            await expect(paypalLoader.getPayPalSDK(paymentMethod, 'PLN')).rejects.toBeInstanceOf(
+            // Loaded SDKs are cached across tests by URL: use a currency no other test loads
+            await expect(paypalLoader.getPayPalSDK(paymentMethod, 'CHF')).rejects.toBeInstanceOf(
                 PaymentMethodClientUnavailableError,
             );
-            // The USD SDK isn't tagged as PLN: a USD load still reuses it without loading again
+            // The USD SDK isn't tagged as CHF: a USD load still reuses it without loading again
             await expect(paypalLoader.getPayPalSDK(paymentMethod, 'USD')).resolves.toBe(usdSdk);
             expect(loader.loadScript).toHaveBeenCalledTimes(2);
         });
