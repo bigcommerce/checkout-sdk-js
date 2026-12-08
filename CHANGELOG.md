@@ -2,6 +2,14 @@
 
 All notable changes to this project will be documented in this file. See [standard-version](https://github.com/conventional-changelog/standard-version) for commit guidelines.
 
+## [1.1005.0](https://github.com/bigcommerce/checkout-sdk-js/compare/v1.1004.0...v1.1005.0) (2026-12-08)
+
+
+### Features
+
+* **payment:** STRIPE-1822 [FE] Stripe Link V2: use Checkout Sessions in the customer strategy ([#3498](https://github.com/bigcommerce/checkout-sdk-js/issues/3498)) ([a666123](https://github.com/bigcommerce/checkout-sdk-js/commit/a666123abf666b8d9dd93c968e0916032d1ca0cf))
+* **payment:** STRIPE-1823 [FE] Stripe Link V2: apply the selected shipping rate to the Checkout Session at confirm ([#3499](https://github.com/bigcommerce/checkout-sdk-js/issues/3499)) ([816a7fe](https://github.com/bigcommerce/checkout-sdk-js/commit/816a7fe849d42e83dec77b0c5f6670624b0f056a))
+
 ## [1.1004.0](https://github.com/bigcommerce/checkout-sdk-js/compare/v1.1003.1...v1.1004.0) (2026-12-08)
 
 

@@ -155,7 +155,9 @@ declare class StripeLinkV2CustomerStrategy implements CustomerStrategy {
     private loadingIndicator;
     private _stripeClient?;
     private _stripeElements?;
+    private _stripeCheckout?;
     private _linkV2Element?;
+    private _gatewayId?;
     private _amountTransformer?;
     private _onComplete?;
     private _onReady?;
@@ -171,13 +173,26 @@ declare class StripeLinkV2CustomerStrategy implements CustomerStrategy {
     executePaymentMethodCheckout(): Promise<void>;
     deinitialize(): Promise<void>;
     private _mountExpressCheckoutElement;
+    private _mountCheckoutSessionExpressCheckoutElement;
+    private _getExpressCheckoutPaymentMethods;
     /** Events * */
     private _initializeEvents;
     private _onShippingAddressChange;
+    private _mapPartialShippingAddress;
+    private _initializeCheckoutSessionShippingEvents;
+    private _onCheckoutSessionShippingAddressChange;
+    private _onCheckoutSessionShippingRateChange;
+    private _syncCheckoutSessionShippingChange;
+    private _getShippingOptionIdByRate;
     private _onCancel;
     private _onShippingRateChange;
     /** Confirm methods * */
     private _onConfirm;
+    private _onCheckoutSessionConfirm;
+    private _processCheckoutSessionAdditionalAction;
+    private _selectCheckoutSessionShippingOption;
+    private _getStripeCheckoutActionsOrThrow;
+    private _syncCheckoutSession;
     private _updateShippingAndBillingAddress;
     private _mapShippingAddress;
     private _mapBillingAddress;
@@ -188,6 +203,10 @@ declare class StripeLinkV2CustomerStrategy implements CustomerStrategy {
     /** Utils * */
     private _shouldRequireShippingAddress;
     private _updateDisplayedPrice;
+    private _getCheckoutSessionToken;
+    private _isCheckoutSessionTokenMissing;
+    private _isCheckoutSessionMethod;
+    private _loadCheckoutSessionPaymentMethod;
     private _getCurrency;
     private _getTotalPrice;
     private _getAvailableCountries;
