@@ -811,10 +811,10 @@ describe('StripeIntegrationService', () => {
             expect(actions.updateShippingOption).toHaveBeenCalledWith('rate-2');
         });
 
-        it('skips the update when the cart has no physical items', async () => {
+        it('skips the update when the cart does not require shipping', async () => {
             jest.spyOn(paymentIntegrationService.getState(), 'getCartOrThrow').mockReturnValueOnce({
                 ...getCart(),
-                lineItems: { ...getCart().lineItems, physicalItems: [] },
+                lineItems: { ...getCart().lineItems, physicalItems: [], customItems: [] },
             });
 
             const actions = getActions();

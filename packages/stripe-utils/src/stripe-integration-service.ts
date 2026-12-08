@@ -2,6 +2,7 @@ import { includes, some } from 'lodash';
 
 import {
     Address,
+    itemsRequireShipping,
     MissingDataError,
     MissingDataErrorType,
     NotInitializedError,
@@ -290,10 +291,10 @@ export default class StripeIntegrationService {
     ): Promise<void> {
         const state = this.paymentIntegrationService.getState();
 
-        const hasPhysicalItems = !!state.getCartOrThrow().lineItems.physicalItems.length;
+        const cart = state.getCartOrThrow();
         const { selectedShippingOption } = state.getConsignments()?.[0] || {};
 
-        if (!hasPhysicalItems || !selectedShippingOption) {
+        if (!itemsRequireShipping(cart, state.getStoreConfig()) || !selectedShippingOption) {
             return;
         }
 
