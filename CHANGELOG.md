@@ -2,6 +2,14 @@
 
 All notable changes to this project will be documented in this file. See [standard-version](https://github.com/conventional-changelog/standard-version) for commit guidelines.
 
+## [1.1004.0](https://github.com/bigcommerce/checkout-sdk-js/compare/v1.1003.1...v1.1004.0) (2026-12-08)
+
+
+### Features
+
+* **payment:** PAYMENTS-12263 Post only additionalActionRequired instead of the whole error when human verification error is detected ([f31ae75](https://github.com/bigcommerce/checkout-sdk-js/commit/f31ae75c5dc440c71694c14289c92d7d8ed5efd6))
+* **payment:** PAYMENTS-12263 Surface Human Verification Errors from Stored-Card Hosted Form ([7a080c6](https://github.com/bigcommerce/checkout-sdk-js/commit/7a080c6313d28f262190d464a504940dba6d341d))
+
 ### [1.1003.1](https://github.com/bigcommerce/checkout-sdk-js/compare/v1.1003.0...v1.1003.1) (2026-12-08)
 
 ## [1.1003.0](https://github.com/bigcommerce/checkout-sdk-js/compare/v1.1002.2...v1.1003.0) (2026-12-07)

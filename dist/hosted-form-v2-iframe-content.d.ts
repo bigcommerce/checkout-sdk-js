@@ -1,6 +1,13 @@
 import { RequestSender } from '@bigcommerce/request-sender';
 import { Response as Response_2 } from '@bigcommerce/request-sender';
 
+declare interface AdditionalActionRequired {
+    type: string;
+    data?: {
+        key?: string;
+    };
+}
+
 declare interface HostedFieldAttachEvent {
     type: HostedFieldEventType.AttachRequested;
     payload: {
@@ -238,6 +245,7 @@ declare interface HostedInputStoredCardErrorEvent {
         errors?: string[];
         error?: PaymentErrorData;
         response?: Response_2<PaymentErrorResponseBody>;
+        additionalActionRequired?: AdditionalActionRequired;
     };
 }
 
@@ -380,6 +388,7 @@ declare interface PaymentErrorData {
 declare interface PaymentErrorResponseBody {
     status: string;
     errors: PaymentErrorData[];
+    additional_action_required?: AdditionalActionRequired;
 }
 
 declare interface StoredCardHostedFormBillingAddress {
@@ -407,6 +416,7 @@ declare interface StoredCardHostedFormData {
 
 declare interface StoredCardHostedFormInstrumentFields extends StoredCardHostedFormBillingAddress {
     defaultInstrument: boolean;
+    humanVerificationToken?: string;
 }
 
 declare interface StoredCardHostedFormInstrumentForm {
@@ -427,6 +437,6 @@ declare interface StoredCardHostedFormPaymentInstrument {
 declare class StorefrontStoredCardRequestSender {
     private _requestSender;
     constructor(_requestSender: RequestSender);
-    submitPaymentInstrument(requestInitializationData: StoredCardHostedFormData, storeInstrumentFormData: StoredCardHostedFormInstrumentForm): Promise<void>;
+    submitPaymentInstrument(requestInitializationData: StoredCardHostedFormData, storeInstrumentFormData: StoredCardHostedFormInstrumentForm, humanVerificationToken?: string): Promise<void>;
 }
 

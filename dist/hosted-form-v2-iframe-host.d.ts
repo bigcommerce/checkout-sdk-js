@@ -12,6 +12,13 @@ import { PaymentMethod } from '@bigcommerce/checkout-sdk/payment-integration-api
 import { PaymentMethodMeta } from '@bigcommerce/checkout-sdk/payment-integration-api';
 import { Response as Response_2 } from '@bigcommerce/request-sender';
 
+declare interface AdditionalActionRequired {
+    type: string;
+    data?: {
+        key?: string;
+    };
+}
+
 /**
  * Creates an instance of `HostedFormService`.
  *
@@ -33,6 +40,12 @@ export declare function createHostedFormService(host: string): HostedFormService
  * @returns An instance of `StoredCardHostedFormService`.
  */
 export declare function createStoredCardHostedFormService(host: string, storefrontHost?: string): StoredCardHostedFormService;
+
+declare interface CustomError extends Error {
+    message: string;
+    type: string;
+    subtype?: string;
+}
 
 declare class DetachmentObserver {
     private _mutationObserver;
@@ -78,6 +91,7 @@ declare class HostedField {
     validateForm(): Promise<void>;
     private _getFontUrls;
     private _isSubmitManualOrderErrorEvent;
+    private _isStoredCardErrorEvent;
     private _isSubmitErrorEvent;
 }
 
@@ -355,6 +369,7 @@ declare interface HostedInputStoredCardErrorEvent {
         errors?: string[];
         error?: PaymentErrorData;
         response?: Response_2<PaymentErrorResponseBody>;
+        additionalActionRequired?: AdditionalActionRequired;
     };
 }
 
@@ -409,6 +424,11 @@ declare interface HostedInputValidateEvent {
 export declare interface HostedInputValidateResults {
     errors: HostedInputValidateErrorDataMap;
     isValid: boolean;
+}
+
+export declare class HumanVerificationRequiredError extends StandardError {
+    readonly siteKey: string;
+    constructor(siteKey: string);
 }
 
 declare interface IframeEvent<TType = string, TPayload = any> {
@@ -472,6 +492,17 @@ declare interface PaymentErrorData {
 declare interface PaymentErrorResponseBody {
     status: string;
     errors: PaymentErrorData[];
+    additional_action_required?: AdditionalActionRequired;
+}
+
+/**
+ * This error type should not be constructed directly. It is a base class for
+ * all custom errors thrown in this library.
+ */
+declare abstract class StandardError extends Error implements CustomError {
+    name: string;
+    type: string;
+    constructor(message?: string);
 }
 
 declare interface StoredCardHostedFormBillingAddress {
@@ -499,6 +530,7 @@ declare interface StoredCardHostedFormData {
 
 declare interface StoredCardHostedFormInstrumentFields extends StoredCardHostedFormBillingAddress {
     defaultInstrument: boolean;
+    humanVerificationToken?: string;
 }
 
 declare class StoredCardHostedFormService {
