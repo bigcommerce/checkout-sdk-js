@@ -334,10 +334,6 @@ export default class StripeCSPaymentStrategy implements PaymentStrategy {
                 params: { method: methodId },
             }),
         );
-
-        if (initializationData?.migrateLinkButtonToCheckoutSession) {
-            await this.stripeIntegrationService.selectCheckoutSessionShippingOption(stripeActions);
-        }
     }
 
     private _getPaymentPayload(
