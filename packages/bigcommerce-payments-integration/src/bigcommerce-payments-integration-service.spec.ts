@@ -202,6 +202,40 @@ describe('BigCommercePaymentsIntegrationService', () => {
             );
         });
 
+        it('loads paypal sdk with provided currency code when the shopper chose their currency', async () => {
+            const providedCurrencyCode = 'UAH';
+            const shopperCurrencyPaymentMethod = {
+                ...paymentMethod,
+                initializationData: {
+                    ...paymentMethod.initializationData,
+                    shopperCurrencyOffer: {
+                        currency: 'PLN',
+                        exchangeRate: '3.59',
+                        fxId: 'fx-pln',
+                        expiryTime: '2026-11-10T02:00Z',
+                        countryCode: 'PL',
+                        isSelected: true,
+                        hasShopperChoice: true,
+                    },
+                },
+            };
+
+            jest.spyOn(
+                paymentIntegrationService.getState(),
+                'getPaymentMethodOrThrow',
+            ).mockReturnValue(shopperCurrencyPaymentMethod);
+
+            await subject.loadPayPalSdk(defaultMethodId, providedCurrencyCode, false, false);
+
+            expect(bigCommercePaymentsScriptLoader.getPayPalSDK).toHaveBeenCalledWith(
+                shopperCurrencyPaymentMethod,
+                providedCurrencyCode,
+                false,
+                false,
+                undefined,
+            );
+        });
+
         it('loads paypal sdk with the cart id as the client metadata id', async () => {
             enableClientMetadataIdExperiment();
 
