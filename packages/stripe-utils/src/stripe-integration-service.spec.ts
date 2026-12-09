@@ -17,10 +17,12 @@ import {
 } from '@bigcommerce/checkout-sdk/payment-integrations-test-utils';
 
 import {
+    StripeCheckoutSessionActions,
     StripeClient,
     StripeElement,
     StripeElements,
     StripeError,
+    StripeLoadActionsResultType,
     StripePaymentMethodType,
 } from './stripe';
 import StripePaymentInitializeOptions from './stripe-initialize-options';
@@ -776,6 +778,101 @@ describe('StripeIntegrationService', () => {
             await stripeIntegrationService.applyStoreCreditIfNeeded();
 
             expect(paymentIntegrationService.applyStoreCredit).not.toHaveBeenCalled();
+        });
+    });
+
+    describe('#selectCheckoutSessionShippingOption', () => {
+        const selectedShippingOption = { id: 'opt-2', description: ' Express ' };
+        const getActions = (overrides = {}) =>
+            ({
+                getSession: jest.fn().mockResolvedValue({
+                    shippingOptions: [
+                        { id: 'rate-1', amount: 500, displayName: 'Standard' },
+                        { id: 'rate-2', amount: 1500, displayName: 'Express' },
+                    ],
+                }),
+                updateShippingOption: jest
+                    .fn()
+                    .mockResolvedValue({ type: StripeLoadActionsResultType.SUCCESS }),
+                ...overrides,
+            } as unknown as StripeCheckoutSessionActions);
+
+        beforeEach(() => {
+            jest.spyOn(paymentIntegrationService.getState(), 'getConsignments').mockReturnValue([
+                { selectedShippingOption } as any,
+            ]);
+        });
+
+        it('applies the rate matching the selected shipping option display name', async () => {
+            const actions = getActions();
+
+            await stripeIntegrationService.selectCheckoutSessionShippingOption(actions);
+
+            expect(actions.updateShippingOption).toHaveBeenCalledWith('rate-2');
+        });
+
+        it('skips the update when the cart does not require shipping', async () => {
+            jest.spyOn(paymentIntegrationService.getState(), 'getCartOrThrow').mockReturnValueOnce({
+                ...getCart(),
+                lineItems: { ...getCart().lineItems, physicalItems: [], customItems: [] },
+            });
+
+            const actions = getActions();
+
+            await stripeIntegrationService.selectCheckoutSessionShippingOption(actions);
+
+            expect(actions.getSession).not.toHaveBeenCalled();
+            expect(actions.updateShippingOption).not.toHaveBeenCalled();
+        });
+
+        it('skips the update when no shipping option is selected', async () => {
+            jest.spyOn(paymentIntegrationService.getState(), 'getConsignments').mockReturnValue([
+                {} as any,
+            ]);
+
+            const actions = getActions();
+
+            await stripeIntegrationService.selectCheckoutSessionShippingOption(actions);
+
+            expect(actions.updateShippingOption).not.toHaveBeenCalled();
+        });
+
+        it('throws when the selected rate is not found in the session', async () => {
+            const actions = getActions({
+                getSession: jest.fn().mockResolvedValue({
+                    shippingOptions: [{ id: 'rate-1', amount: 500, displayName: 'Standard' }],
+                }),
+            });
+
+            await expect(
+                stripeIntegrationService.selectCheckoutSessionShippingOption(actions),
+            ).rejects.toThrow(PaymentMethodFailedError);
+            expect(actions.updateShippingOption).not.toHaveBeenCalled();
+        });
+
+        it('throws the Stripe error message when the update fails', async () => {
+            const actions = getActions({
+                updateShippingOption: jest.fn().mockResolvedValue({
+                    type: StripeLoadActionsResultType.ERROR,
+                    error: { message: 'rate failed' },
+                }),
+            });
+
+            await expect(
+                stripeIntegrationService.selectCheckoutSessionShippingOption(actions),
+            ).rejects.toThrow('rate failed');
+        });
+
+        it('throws when the update fails without an error object', async () => {
+            const actions = getActions({
+                updateShippingOption: jest
+                    .fn()
+                    .mockResolvedValue({ type: StripeLoadActionsResultType.ERROR }),
+            });
+
+            await expect(
+                stripeIntegrationService.selectCheckoutSessionShippingOption(actions),
+            ).rejects.toThrow(PaymentMethodFailedError);
         });
     });
 

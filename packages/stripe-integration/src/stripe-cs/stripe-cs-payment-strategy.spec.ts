@@ -572,6 +572,28 @@ describe('StripeOCSPaymentStrategy', () => {
                 });
             });
 
+            it('should not update shipping address when the BE owns shipping details (migrateLinkButtonToCheckoutSession)', async () => {
+                jest.spyOn(
+                    paymentIntegrationService.getState(),
+                    'getShippingAddress',
+                ).mockReturnValue(getShippingAddress());
+                jest.spyOn(
+                    paymentIntegrationService.getState(),
+                    'getPaymentMethodOrThrow',
+                ).mockReturnValue({
+                    ...getStripeOCSMock(),
+                    initializationData: {
+                        ...getStripeOCSMock().initializationData,
+                        migrateLinkButtonToCheckoutSession: true,
+                    },
+                });
+                mockStripeCheckoutWithShipping();
+
+                await stripeCSPaymentStrategy.initialize(stripeOptions);
+
+                expect(updateShippingAddressMock).not.toHaveBeenCalled();
+            });
+
             it('should not update shipping address if shipping address is not available', async () => {
                 jest.spyOn(
                     paymentIntegrationService.getState(),

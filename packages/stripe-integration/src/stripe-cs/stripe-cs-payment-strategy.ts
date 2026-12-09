@@ -88,7 +88,7 @@ export default class StripeCSPaymentStrategy implements PaymentStrategy {
 
             const stripeActions = await this._getStripeActionsOrThrow();
 
-            await this._updateStripeShopperData(stripeActions);
+            await this._updateStripeShopperData(stripeActions, paymentMethod.initializationData);
 
             this._initializePaymentElement(stripeocs, paymentMethod);
             this._initializeAdaptivePricingElement(stripeocs, paymentMethod);
@@ -322,7 +322,11 @@ export default class StripeCSPaymentStrategy implements PaymentStrategy {
             return;
         }
 
-        await this._updateStripeShopperData(stripeActions);
+        const { initializationData } = this.paymentIntegrationService
+            .getState()
+            .getPaymentMethodOrThrow<StripeInitializationData>(methodId, gatewayId);
+
+        await this._updateStripeShopperData(stripeActions, initializationData);
 
         // INFO: to trigger checkout session data update on the BE side we need to make stripe config request
         await this._updateStripeCheckoutSessionState(stripeActions, () =>
@@ -454,9 +458,14 @@ export default class StripeCSPaymentStrategy implements PaymentStrategy {
 
     private async _updateStripeShopperData(
         stripeActions: StripeCheckoutSessionActions,
+        initializationData?: StripeInitializationData,
     ): Promise<void> {
         await this._updateStripeEmail(stripeActions);
-        await this._updateStripeShippingAddress(stripeActions);
+
+        if (!initializationData?.migrateLinkButtonToCheckoutSession) {
+            await this._updateStripeShippingAddress(stripeActions);
+        }
+
         await this._updateStripeBillingAddress(stripeActions);
     }
 
