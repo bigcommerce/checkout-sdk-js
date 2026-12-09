@@ -92,6 +92,15 @@ export default class GooglePayBraintreeGateway extends GooglePayGateway {
         return nonce;
     }
 
+    requiresPaymentChallenge(): boolean {
+        const { initializationData } = super.getPaymentMethod();
+
+        return (
+            !!initializationData?.isThreeDSecureEnabled &&
+            !initializationData.card_information?.isNetworkTokenized
+        );
+    }
+
     async extraPaymentData() {
         return {
             deviceSessionId: await this._getBraintreeDeviceData(),
