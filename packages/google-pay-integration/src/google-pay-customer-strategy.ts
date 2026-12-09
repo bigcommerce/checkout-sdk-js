@@ -33,6 +33,8 @@ export default class GooglePayCustomerStrategy implements CustomerStrategy {
     private _paymentButton?: HTMLElement;
     private _methodId?: keyof WithGooglePayCustomerInitializeOptions;
     private _onPaymentAuthorize?: GooglePayCustomerInitializeOptions['onPaymentAuthorize'];
+    private _onPaymentAuthorizeError?: GooglePayCustomerInitializeOptions['onPaymentAuthorizeError'];
+    private _hasPaymentAuthorizeFailed = false;
 
     constructor(
         private _paymentIntegrationService: PaymentIntegrationService,
@@ -75,15 +77,20 @@ export default class GooglePayCustomerStrategy implements CustomerStrategy {
             );
 
             if (
-                paymentMethod.initializationData?.isPlaceOrderInModalExperimentOn &&
+                // TODO: PI-5805 temporarily hardcoded for testing, use paymentMethod.initializationData?.isPlaceOrderInModalExperimentOn
+                true &&
                 !this._googlePayPaymentProcessor.isWebViewWithRestrictions()
             ) {
                 this._onPaymentAuthorize = googlePayOptions.onPaymentAuthorize;
+                this._onPaymentAuthorizeError = googlePayOptions.onPaymentAuthorizeError;
             }
 
             this._googlePayPaymentProcessor.setShouldPlaceOrderInModal(!!this._onPaymentAuthorize);
             await this._googlePayPaymentProcessor.initialize(
-                () => paymentMethod,
+                () =>
+                    this._paymentIntegrationService
+                        .getState()
+                        .getPaymentMethodOrThrow<GooglePayInitializationData>(this._getMethodId()),
                 this._getGooglePayClientOptions(paymentMethod.initializationData?.storeCountry),
             );
         } catch {
@@ -120,8 +127,17 @@ export default class GooglePayCustomerStrategy implements CustomerStrategy {
         this._paymentButton = undefined;
         this._methodId = undefined;
         this._onPaymentAuthorize = undefined;
+        this._onPaymentAuthorizeError = undefined;
+        this._hasPaymentAuthorizeFailed = false;
 
         return Promise.resolve();
+    }
+
+    private _getMethodId(): keyof WithGooglePayCustomerInitializeOptions {
+        return guard(
+            this._methodId,
+            () => new NotInitializedError(NotInitializedErrorType.PaymentNotInitialized),
+        );
     }
 
     private _getGooglePayClientOptions(countryCode?: string): GooglePayPaymentOptions {
@@ -211,6 +227,7 @@ export default class GooglePayCustomerStrategy implements CustomerStrategy {
             await this._updateAddresses(response);
             await this._googlePayPaymentProcessor.setExternalCheckoutXhr(methodId, response);
             await this._paymentIntegrationService.loadPaymentMethod(methodId);
+
             await this._paymentIntegrationService.submitOrder({ useStoreCredit: false });
 
             const nonce = await this._googlePayPaymentProcessor.getNonce(methodId);
@@ -225,6 +242,9 @@ export default class GooglePayCustomerStrategy implements CustomerStrategy {
 
             return { transactionState: 'SUCCESS' };
         } catch {
+            this._hasPaymentAuthorizeFailed = true;
+            await this._signOutGuest();
+
             return {
                 transactionState: 'ERROR',
                 error: {
@@ -233,6 +253,12 @@ export default class GooglePayCustomerStrategy implements CustomerStrategy {
                     reason: ErrorReasonType.PAYMENT_DATA_INVALID,
                 },
             };
+        }
+    }
+
+    private async _signOutGuest(): Promise<void> {
+        if (this._paymentIntegrationService.getState().getCustomer()?.isGuest) {
+            await this._paymentIntegrationService.signOutCustomer();
         }
     }
 
@@ -273,6 +299,7 @@ export default class GooglePayCustomerStrategy implements CustomerStrategy {
     ): (event: MouseEvent) => Promise<void> {
         return async (event: MouseEvent) => {
             event.preventDefault();
+            this._hasPaymentAuthorizeFailed = false;
 
             if (onClick && typeof onClick === 'function') {
                 onClick();
@@ -287,6 +314,10 @@ export default class GooglePayCustomerStrategy implements CustomerStrategy {
 
                 if (isGooglePayErrorObject(error)) {
                     if (error.statusCode === 'CANCELED') {
+                        if (this._hasPaymentAuthorizeFailed) {
+                            this._onPaymentAuthorizeError?.();
+                        }
+
                         throw new PaymentMethodCancelledError();
                     }
 
@@ -326,13 +357,6 @@ export default class GooglePayCustomerStrategy implements CustomerStrategy {
             this._getMethodId(),
             response,
             siteLink,
-        );
-    }
-
-    private _getMethodId(): keyof WithGooglePayCustomerInitializeOptions {
-        return guard(
-            this._methodId,
-            () => new NotInitializedError(NotInitializedErrorType.PaymentNotInitialized),
         );
     }
 }

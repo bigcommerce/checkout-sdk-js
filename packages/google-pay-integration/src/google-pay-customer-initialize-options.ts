@@ -63,6 +63,13 @@ export default interface GooglePayCustomerInitializeOptions {
      * @param orderId - The ID of the placed order, if available.
      */
     onPaymentAuthorize?(orderId?: number): void;
+
+    /**
+     * A callback that gets called when the order could not be placed in the Google Pay
+     * modal and the shopper closes it. Use it to reset the page state, for example by
+     * reloading it, because the guest session is signed out after the failure.
+     */
+    onPaymentAuthorizeError?(): void;
 }
 
 /**
