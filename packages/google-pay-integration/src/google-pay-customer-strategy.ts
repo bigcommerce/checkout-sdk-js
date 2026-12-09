@@ -17,6 +17,7 @@ import GooglePayCustomerInitializeOptions, {
     WithGooglePayCustomerInitializeOptions,
 } from './google-pay-customer-initialize-options';
 import GooglePayPaymentProcessor from './google-pay-payment-processor';
+import isGooglePayAdditionalActionRequiredError from './guards/is-google-pay-additional-action-required-error';
 import isGooglePayErrorObject from './guards/is-google-pay-error-object';
 import isGooglePayKey from './guards/is-google-pay-key';
 import {
@@ -30,6 +31,7 @@ import {
 } from './types';
 
 export default class GooglePayCustomerStrategy implements CustomerStrategy {
+    private _additionalActionResult?: Promise<boolean>;
     private _paymentButton?: HTMLElement;
     private _methodId?: keyof WithGooglePayCustomerInitializeOptions;
     private _onPaymentAuthorize?: GooglePayCustomerInitializeOptions['onPaymentAuthorize'];
@@ -129,8 +131,42 @@ export default class GooglePayCustomerStrategy implements CustomerStrategy {
         this._onPaymentAuthorize = undefined;
         this._onPaymentAuthorizeError = undefined;
         this._hasPaymentAuthorizeFailed = false;
+        this._additionalActionResult = undefined;
 
         return Promise.resolve();
+    }
+
+    private async _placeOrder(
+        methodId: keyof WithGooglePayCustomerInitializeOptions,
+        isDeferred: boolean,
+    ): Promise<void> {
+        await this._paymentIntegrationService.submitOrder({ useStoreCredit: false });
+
+        const nonce = await this._googlePayPaymentProcessor.getNonce(methodId);
+        const extraData = await this._googlePayPaymentProcessor.extraPaymentData();
+        const payment = { methodId, paymentData: { nonce, ...extraData } };
+
+        try {
+            await this._paymentIntegrationService.submitPayment(payment);
+        } catch (error) {
+            if (!isGooglePayAdditionalActionRequiredError(error)) {
+                throw error;
+            }
+
+            const additionalAction = this._googlePayPaymentProcessor.processAdditionalAction(
+                error,
+                methodId,
+            );
+
+            if (isDeferred) {
+                await additionalAction;
+            } else {
+                this._additionalActionResult = additionalAction.then(
+                    () => true,
+                    () => false,
+                );
+            }
+        }
     }
 
     private _getMethodId(): keyof WithGooglePayCustomerInitializeOptions {
@@ -228,16 +264,13 @@ export default class GooglePayCustomerStrategy implements CustomerStrategy {
             await this._googlePayPaymentProcessor.setExternalCheckoutXhr(methodId, response);
             await this._paymentIntegrationService.loadPaymentMethod(methodId);
 
-            await this._paymentIntegrationService.submitOrder({ useStoreCredit: false });
-
-            const nonce = await this._googlePayPaymentProcessor.getNonce(methodId);
-            const extraData = await this._googlePayPaymentProcessor.extraPaymentData();
-            const payment = { methodId, paymentData: { nonce, ...extraData } };
-
-            try {
-                await this._paymentIntegrationService.submitPayment(payment);
-            } catch (error) {
-                await this._googlePayPaymentProcessor.processAdditionalAction(error, methodId);
+            if (this._googlePayPaymentProcessor.requiresPaymentChallenge()) {
+                this._additionalActionResult = this._placeOrder(methodId, true).then(
+                    () => true,
+                    () => false,
+                );
+            } else {
+                await this._placeOrder(methodId, false);
             }
 
             return { transactionState: 'SUCCESS' };
@@ -300,6 +333,7 @@ export default class GooglePayCustomerStrategy implements CustomerStrategy {
         return async (event: MouseEvent) => {
             event.preventDefault();
             this._hasPaymentAuthorizeFailed = false;
+            this._additionalActionResult = undefined;
 
             if (onClick && typeof onClick === 'function') {
                 onClick();
@@ -339,6 +373,13 @@ export default class GooglePayCustomerStrategy implements CustomerStrategy {
         const response = await this._googlePayPaymentProcessor.showPaymentSheet();
 
         if (this._onPaymentAuthorize) {
+            if (this._additionalActionResult && !(await this._additionalActionResult)) {
+                await this._signOutGuest();
+                this._onPaymentAuthorizeError?.();
+
+                throw new PaymentMethodFailedError('Unable to place the order. Please try again.');
+            }
+
             this._onPaymentAuthorize(
                 this._paymentIntegrationService.getState().getOrder()?.orderId,
             );
