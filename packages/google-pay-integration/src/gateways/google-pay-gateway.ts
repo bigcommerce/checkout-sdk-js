@@ -188,6 +188,10 @@ export default class GooglePayGateway {
         return Promise.resolve(nonce);
     }
 
+    requiresPaymentChallenge(): boolean {
+        return false;
+    }
+
     extraPaymentData(
         // eslint-disable-next-line @typescript-eslint/no-unused-vars
         _paymentData?: OrderPaymentRequestBody['paymentData'],

@@ -80,6 +80,10 @@ export default class GooglePayPaymentProcessor {
         return this._gateway.getNonce(methodId);
     }
 
+    requiresPaymentChallenge(): boolean {
+        return this._gateway.requiresPaymentChallenge();
+    }
+
     async extraPaymentData(paymentData?: OrderPaymentRequestBody['paymentData']) {
         return this._gateway.extraPaymentData(paymentData);
     }
