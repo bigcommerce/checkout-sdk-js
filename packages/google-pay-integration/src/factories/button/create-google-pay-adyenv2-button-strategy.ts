@@ -1,12 +1,14 @@
 import { createFormPoster } from '@bigcommerce/form-poster';
 import { createRequestSender } from '@bigcommerce/request-sender';
+import { getScriptLoader, getStylesheetLoader } from '@bigcommerce/script-loader';
 
+import { AdyenV2ScriptLoader } from '@bigcommerce/checkout-sdk/adyen-utils';
 import {
     CheckoutButtonStrategyFactory,
     toResolvableModule,
 } from '@bigcommerce/checkout-sdk/payment-integration-api';
 
-import GooglePayGateway from '../../gateways/google-pay-gateway';
+import GooglePayAdyenV2Gateway from '../../gateways/google-pay-adyenv2-gateway';
 import GooglePayButtonStrategy from '../../google-pay-button-strategy';
 import GooglePayPaymentProcessor from '../../google-pay-payment-processor';
 import createGooglePayScriptLoader from '../create-google-pay-script-loader';
@@ -20,7 +22,10 @@ const createGooglePayAdyenV2ButtonStrategy: CheckoutButtonStrategyFactory<
         paymentIntegrationService,
         new GooglePayPaymentProcessor(
             createGooglePayScriptLoader(),
-            new GooglePayGateway('adyen', paymentIntegrationService),
+            new GooglePayAdyenV2Gateway(
+                paymentIntegrationService,
+                new AdyenV2ScriptLoader(getScriptLoader(), getStylesheetLoader()),
+            ),
             requestSender,
             createFormPoster(),
         ),
