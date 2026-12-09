@@ -43,6 +43,8 @@ export default class GooglePayButtonStrategy implements CheckoutButtonStrategy {
     private _buyNowInitializeOptions?: GooglePayBuyNowInitializeOptions;
     private _countryCode?: string;
     private _onPaymentAuthorize?: GooglePayButtonInitializeOptions['onPaymentAuthorize'];
+    private _onPaymentAuthorizeError?: GooglePayButtonInitializeOptions['onPaymentAuthorizeError'];
+    private _hasPaymentAuthorizeFailed = false;
 
     constructor(
         private _paymentIntegrationService: PaymentIntegrationService,
@@ -80,6 +82,7 @@ export default class GooglePayButtonStrategy implements CheckoutButtonStrategy {
             onError,
             filterAvailableShippingOptions,
             onPaymentAuthorize,
+            onPaymentAuthorizeError,
         } = googlePayOptions;
 
         let state = this._paymentIntegrationService.getState();
@@ -100,10 +103,12 @@ export default class GooglePayButtonStrategy implements CheckoutButtonStrategy {
         );
 
         if (
-            paymentMethod.initializationData?.isPlaceOrderInModalExperimentOn &&
+            // TODO: PI-5805 temporarily hardcoded for testing, use paymentMethod.initializationData?.isPlaceOrderInModalExperimentOn
+            true &&
             !this._googlePayPaymentProcessor.isWebViewWithRestrictions()
         ) {
             this._onPaymentAuthorize = onPaymentAuthorize;
+            this._onPaymentAuthorizeError = onPaymentAuthorizeError;
         }
 
         this._googlePayPaymentProcessor.setShouldPlaceOrderInModal(!!this._onPaymentAuthorize);
@@ -149,6 +154,8 @@ export default class GooglePayButtonStrategy implements CheckoutButtonStrategy {
         this._paymentButton = undefined;
         this._methodId = undefined;
         this._onPaymentAuthorize = undefined;
+        this._onPaymentAuthorizeError = undefined;
+        this._hasPaymentAuthorizeFailed = false;
 
         return Promise.resolve();
     }
@@ -158,6 +165,7 @@ export default class GooglePayButtonStrategy implements CheckoutButtonStrategy {
     ): (event: MouseEvent) => Promise<void> {
         return async (event: MouseEvent) => {
             event.preventDefault();
+            this._hasPaymentAuthorizeFailed = false;
 
             try {
                 if (this._buyNowInitializeOptions) {
@@ -173,6 +181,10 @@ export default class GooglePayButtonStrategy implements CheckoutButtonStrategy {
 
                 if (isGooglePayErrorObject(error)) {
                     if (error.statusCode === 'CANCELED') {
+                        if (this._hasPaymentAuthorizeFailed) {
+                            this._onPaymentAuthorizeError?.();
+                        }
+
                         throw new PaymentMethodCancelledError();
                     }
 
@@ -215,6 +227,12 @@ export default class GooglePayButtonStrategy implements CheckoutButtonStrategy {
         );
     }
 
+    private async _signOutGuest(): Promise<void> {
+        if (this._paymentIntegrationService.getState().getCustomer()?.isGuest) {
+            await this._paymentIntegrationService.signOutCustomer();
+        }
+    }
+
     private async _updateAddresses(response: GooglePayCardDataResponse): Promise<void> {
         const billingAddress =
             this._googlePayPaymentProcessor.mapToBillingAddressRequestBody(response);
@@ -253,6 +271,9 @@ export default class GooglePayButtonStrategy implements CheckoutButtonStrategy {
 
             return { transactionState: 'SUCCESS' };
         } catch {
+            this._hasPaymentAuthorizeFailed = true;
+            await this._signOutGuest();
+
             return {
                 transactionState: 'ERROR',
                 error: {
