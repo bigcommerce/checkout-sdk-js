@@ -31,7 +31,7 @@ import {
 } from './types';
 
 export default class GooglePayCustomerStrategy implements CustomerStrategy {
-    private _additionalActionResult?: Promise<boolean>;
+    protected _additionalActionResult?: Promise<boolean>;
     private _paymentButton?: HTMLElement;
     private _methodId?: keyof WithGooglePayCustomerInitializeOptions;
     private _onPaymentAuthorize?: GooglePayCustomerInitializeOptions['onPaymentAuthorize'];
@@ -39,8 +39,8 @@ export default class GooglePayCustomerStrategy implements CustomerStrategy {
     private _hasPaymentAuthorizeFailed = false;
 
     constructor(
-        private _paymentIntegrationService: PaymentIntegrationService,
-        private _googlePayPaymentProcessor: GooglePayPaymentProcessor,
+        protected _paymentIntegrationService: PaymentIntegrationService,
+        protected _googlePayPaymentProcessor: GooglePayPaymentProcessor,
     ) {}
 
     async initialize(
@@ -136,7 +136,7 @@ export default class GooglePayCustomerStrategy implements CustomerStrategy {
         return Promise.resolve();
     }
 
-    private async _placeOrder(
+    protected async _placeOrder(
         methodId: keyof WithGooglePayCustomerInitializeOptions,
         isDeferred: boolean,
     ): Promise<void> {
@@ -169,7 +169,7 @@ export default class GooglePayCustomerStrategy implements CustomerStrategy {
         }
     }
 
-    private _getMethodId(): keyof WithGooglePayCustomerInitializeOptions {
+    protected _getMethodId(): keyof WithGooglePayCustomerInitializeOptions {
         return guard(
             this._methodId,
             () => new NotInitializedError(NotInitializedErrorType.PaymentNotInitialized),

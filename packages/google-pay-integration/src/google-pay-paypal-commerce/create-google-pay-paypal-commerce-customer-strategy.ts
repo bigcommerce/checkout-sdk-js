@@ -9,25 +9,26 @@ import {
 import { PayPalCommerceSdk } from '@bigcommerce/checkout-sdk/paypal-commerce-utils';
 
 import createGooglePayScriptLoader from '../factories/create-google-pay-script-loader';
-import GooglePayCustomerStrategy from '../google-pay-customer-strategy';
 import GooglePayPaymentProcessor from '../google-pay-payment-processor';
 
+import GooglePayPaypalCommerceCustomerStrategy from './google-pay-paypal-commerce-customer-strategy';
 import GooglePayPaypalCommerceGateway from './google-pay-paypal-commerce-gateway';
 
 const createGooglePayPayPalCommerceCustomerStrategy: CustomerStrategyFactory<
-    GooglePayCustomerStrategy
+    GooglePayPaypalCommerceCustomerStrategy
 > = (paymentIntegrationService) => {
-    return new GooglePayCustomerStrategy(
+    const payPalCommerceSdk = new PayPalCommerceSdk(getScriptLoader());
+
+    return new GooglePayPaypalCommerceCustomerStrategy(
         paymentIntegrationService,
         new GooglePayPaymentProcessor(
             createGooglePayScriptLoader(),
-            new GooglePayPaypalCommerceGateway(
-                paymentIntegrationService,
-                new PayPalCommerceSdk(getScriptLoader()),
-            ),
+            new GooglePayPaypalCommerceGateway(paymentIntegrationService, payPalCommerceSdk),
             createRequestSender(),
             createFormPoster(),
         ),
+        payPalCommerceSdk,
+        createRequestSender(),
     );
 };
 
