@@ -190,7 +190,6 @@ declare class StripeLinkV2CustomerStrategy implements CustomerStrategy {
     private _onConfirm;
     private _onCheckoutSessionConfirm;
     private _processCheckoutSessionAdditionalAction;
-    private _selectCheckoutSessionShippingOption;
     private _getStripeCheckoutActionsOrThrow;
     private _syncCheckoutSession;
     private _updateShippingAndBillingAddress;

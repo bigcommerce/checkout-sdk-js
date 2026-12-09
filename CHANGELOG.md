@@ -2,6 +2,13 @@
 
 All notable changes to this project will be documented in this file. See [standard-version](https://github.com/conventional-changelog/standard-version) for commit guidelines.
 
+## [1.1006.0](https://github.com/bigcommerce/checkout-sdk-js/compare/v1.1005.0...v1.1006.0) (2026-12-09)
+
+
+### Features
+
+* **payment:** STRIPE-1825 [FE] Stripe CS payment step: move shipping and billing address updates to the BE ([#3501](https://github.com/bigcommerce/checkout-sdk-js/issues/3501)) ([6b4deae](https://github.com/bigcommerce/checkout-sdk-js/commit/6b4deae396426fc77ccc6376037e711c39771e66))
+
 ## [1.1005.0](https://github.com/bigcommerce/checkout-sdk-js/compare/v1.1004.0...v1.1005.0) (2026-12-08)
 
 
