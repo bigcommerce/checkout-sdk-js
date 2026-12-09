@@ -34,6 +34,8 @@ import BraintreePaypalCustomerInitializeOptions, {
     WithBraintreePaypalCustomerInitializeOptions,
 } from './braintree-paypal-customer-initialize-options';
 
+const BRAINTREE_PAYPAL_METHOD_ID = 'braintreepaypal';
+
 export default class BraintreePaypalCustomerStrategy implements CustomerStrategy {
     constructor(
         private paymentIntegrationService: PaymentIntegrationService,
@@ -128,6 +130,24 @@ export default class BraintreePaypalCustomerStrategy implements CustomerStrategy
     }
 
     async signOut(options?: RequestOptions): Promise<void> {
+        const providerId = this.paymentIntegrationService.getState().getPaymentId()?.providerId;
+
+        // PoC (PAYPAL-7354): if the shopper came back from the PayPal wallet button, only reset
+        // the PayPal wallet state (lock, nonce, device data, cart addresses). The store customer
+        // session, cart and customer email are kept. The endpoint does not refresh anything by
+        // itself, so reload the checkout and the payment method afterwards.
+        if (providerId === BRAINTREE_PAYPAL_METHOD_ID) {
+            const { id: checkoutId } = this.paymentIntegrationService
+                .getState()
+                .getCheckoutOrThrow();
+
+            await this.paymentIntegrationService.remoteCheckoutSignOut(providerId, options);
+            await this.paymentIntegrationService.loadCheckout(checkoutId);
+            await this.paymentIntegrationService.loadPaymentMethod(providerId, options);
+
+            return;
+        }
+
         await this.paymentIntegrationService.signOutCustomer(options);
     }
 
