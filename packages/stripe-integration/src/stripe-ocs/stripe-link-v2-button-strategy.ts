@@ -49,6 +49,7 @@ import {
 import { LoadingIndicator } from '@bigcommerce/checkout-sdk/ui';
 
 import {
+    CHECKOUT_SESSION_TOKEN_PREFIX,
     expressCheckoutAllowedCountryCodes,
     stripeAllowedShippingOptionsLength,
 } from './constants';
@@ -434,7 +435,10 @@ export default class StripeLinkV2ButtonStrategy implements CheckoutButtonStrateg
     }
 
     private async _onCheckoutSessionConfirm(event: StripeEventType, methodId: string) {
-        if (!('billingDetails' in event) || !('shippingAddress' in event)) {
+        if (
+            !('billingDetails' in event) ||
+            (this._shouldRequireShippingAddress() && !('shippingAddress' in event))
+        ) {
             return;
         }
 
@@ -741,7 +745,7 @@ export default class StripeLinkV2ButtonStrategy implements CheckoutButtonStrateg
     }
 
     private _isCheckoutSessionToken(clientToken?: string): clientToken is string {
-        return !!clientToken?.startsWith('cs_');
+        return !!clientToken?.startsWith(CHECKOUT_SESSION_TOKEN_PREFIX);
     }
 
     private _loadCheckoutSessionPaymentMethod() {

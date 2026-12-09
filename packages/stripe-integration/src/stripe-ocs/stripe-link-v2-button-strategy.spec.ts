@@ -1640,6 +1640,25 @@ describe('StripeLinkV2ButtonStrategy', () => {
                 );
             });
 
+            it('confirms without a shipping address when the cart has only digital items', async () => {
+                const cartMock = getCart();
+
+                cartMock.lineItems.physicalItems = [];
+                jest.spyOn(paymentIntegrationService.getState(), 'getCart').mockReturnValue(
+                    cartMock,
+                );
+
+                const [, handler] = (element.on as jest.Mock).mock.calls.find(
+                    ([name]) => name === StripeElementEvent.CONFIRM,
+                );
+                const { shippingAddress, ...digitalEvent } = mockStripeAddress;
+
+                await handler(digitalEvent);
+
+                expect(paymentIntegrationService.submitOrder).toHaveBeenCalled();
+                expect(paymentIntegrationService.submitPayment).toHaveBeenCalled();
+            });
+
             it('completes the checkout when the payment succeeds without an additional action', async () => {
                 await confirm();
 
