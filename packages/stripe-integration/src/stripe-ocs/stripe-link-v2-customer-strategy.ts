@@ -119,6 +119,7 @@ export default class StripeLinkV2CustomerStrategy implements CustomerStrategy {
         const { initializationData, id: methodId, clientToken } = paymentMethod;
         const { captureMethod } = initializationData;
 
+        this._stripeCheckout = undefined;
         this._gatewayId = gatewayId;
         this._captureMethod = captureMethod;
         this._stripeClient = await this.scriptLoader.getStripeClient(
@@ -163,6 +164,8 @@ export default class StripeLinkV2CustomerStrategy implements CustomerStrategy {
     }
 
     deinitialize() {
+        this._stripeCheckout = undefined;
+
         return Promise.resolve();
     }
 

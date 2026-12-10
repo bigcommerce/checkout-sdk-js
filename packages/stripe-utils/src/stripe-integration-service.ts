@@ -290,11 +290,11 @@ export default class StripeIntegrationService {
         stripeActions: StripeCheckoutSessionActions,
     ): Promise<void> {
         const state = this.paymentIntegrationService.getState();
-
         const cart = state.getCartOrThrow();
+        const storeConfig = state.getStoreConfig();
         const { selectedShippingOption } = state.getConsignments()?.[0] || {};
 
-        if (!itemsRequireShipping(cart, state.getStoreConfig()) || !selectedShippingOption) {
+        if (!itemsRequireShipping(cart, storeConfig) || !selectedShippingOption) {
             return;
         }
 

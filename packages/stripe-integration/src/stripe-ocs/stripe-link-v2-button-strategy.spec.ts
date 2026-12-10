@@ -6,6 +6,7 @@ import {
     NotInitializedError,
     PaymentIntegrationService,
     PaymentMethodCancelledError,
+    PaymentMethodFailedError,
     RequestError,
     ShippingOption,
 } from '@bigcommerce/checkout-sdk/payment-integration-api';
@@ -16,13 +17,19 @@ import {
     PaymentIntegrationServiceMock,
 } from '@bigcommerce/checkout-sdk/payment-integrations-test-utils';
 import {
+    getStripeCheckoutInstanceMock,
+    getStripeCheckoutSessionActionsMock,
     getStripeIntegrationServiceMock,
+    StripeCheckoutInstance,
+    StripeCheckoutSessionActions,
+    StripeCheckoutShippingChangeResultType,
     StripeClient,
     StripeElement,
     StripeElementEvent,
     StripeElements,
     StripeIntegrationService,
     StripeJsVersion,
+    StripeLoadActionsResultType,
     StripeScriptLoader,
     StripeStringConstants,
 } from '@bigcommerce/checkout-sdk/stripe-utils';
@@ -45,6 +52,13 @@ describe('StripeLinkV2ButtonStrategy', () => {
     let stripeIntegrationService: StripeIntegrationService;
     let loadingIndicator: LoadingIndicator;
     const stripePaymentMethod = getStripeOCSMock('optimized_checkout');
+    const checkoutSessionGatewayMock = {
+        ...getStripeOCSMock('checkout_session'),
+        initializationData: {
+            ...getStripeOCSMock().initializationData,
+            checkoutSessionEnabled: true,
+        },
+    };
 
     const isLoading = jest.fn();
     let confirmPaymentMock: jest.Mock;
@@ -1285,6 +1299,483 @@ describe('StripeLinkV2ButtonStrategy', () => {
                         expect(loadingIndicator.hide).toHaveBeenCalled();
                     }
                 });
+            });
+        });
+    });
+
+    describe('Checkout Session experiment', () => {
+        const checkoutSessionMethod = {
+            ...checkoutSessionGatewayMock,
+            initializationData: {
+                ...checkoutSessionGatewayMock.initializationData,
+                migrateLinkButtonToCheckoutSession: true,
+            },
+            clientToken: 'cs_test_123',
+        };
+        const shippingOptions = [
+            { id: 'opt-1', description: 'Standard ', cost: 5 },
+            { id: 'opt-2', description: 'Express', cost: 15 },
+        ];
+        let stripeCheckout: StripeCheckoutInstance;
+        let stripeActions: StripeCheckoutSessionActions;
+
+        const mockConsignments = () =>
+            jest.spyOn(paymentIntegrationService.getState(), 'getConsignments').mockReturnValue([
+                {
+                    availableShippingOptions: shippingOptions,
+                    selectedShippingOption: shippingOptions[1],
+                },
+            ] as any);
+
+        beforeEach(() => {
+            stripeCheckout = getStripeCheckoutInstanceMock();
+            stripeActions = getStripeCheckoutSessionActionsMock();
+
+            jest.spyOn(stripeCheckout, 'createExpressCheckoutElement').mockReturnValue(
+                element as any,
+            );
+            jest.spyOn(stripeCheckout, 'loadActions').mockResolvedValue({
+                actions: stripeActions,
+            } as any);
+            (scriptLoader as any).getStripeCheckout = jest.fn().mockResolvedValue(stripeCheckout);
+
+            jest.spyOn(paymentIntegrationService.getState(), 'getPaymentMethod').mockImplementation(
+                (methodId: string) =>
+                    methodId === 'checkout_session' ? checkoutSessionMethod : undefined,
+            );
+            mockConsignments();
+        });
+
+        it('mounts the Checkout Session express checkout element when the experiment is on', async () => {
+            await strategy.initialize(initialiseOptions);
+
+            expect(scriptLoader.getStripeCheckout).toHaveBeenCalledWith(
+                stripeClient,
+                expect.objectContaining({ clientSecret: 'cs_test_123' }),
+            );
+            expect(stripeCheckout.createExpressCheckoutElement).toHaveBeenCalled();
+            expect(element.mount).toHaveBeenCalledWith('#checkout-button');
+            expect(stripeClient.elements).not.toHaveBeenCalled();
+        });
+
+        it('falls back to the PaymentIntent path when the experiment is off', async () => {
+            jest.spyOn(paymentIntegrationService.getState(), 'getPaymentMethod').mockImplementation(
+                (methodId: string) =>
+                    methodId === 'checkout_session'
+                        ? {
+                              ...checkoutSessionMethod,
+                              initializationData: {
+                                  ...checkoutSessionMethod.initializationData,
+                                  migrateLinkButtonToCheckoutSession: false,
+                              },
+                          }
+                        : undefined,
+            );
+
+            await strategy.initialize(initialiseOptions);
+
+            expect(scriptLoader.getStripeCheckout).not.toHaveBeenCalled();
+            expect(stripeClient.elements).toHaveBeenCalled();
+        });
+
+        it('falls back to the PaymentIntent path when only the OCS method is in state', async () => {
+            jest.spyOn(paymentIntegrationService.getState(), 'getPaymentMethod').mockImplementation(
+                (methodId: string) =>
+                    methodId === 'optimized_checkout'
+                        ? {
+                              ...checkoutSessionMethod,
+                              id: 'optimized_checkout',
+                              clientToken: 'pi_test_secret_123',
+                          }
+                        : undefined,
+            );
+
+            await strategy.initialize(initialiseOptions);
+
+            expect(scriptLoader.getStripeCheckout).not.toHaveBeenCalled();
+            expect(stripeClient.elements).toHaveBeenCalled();
+        });
+
+        it('does not keep the Checkout Session confirm flow after reinitializing on the PaymentIntent path', async () => {
+            await strategy.initialize(initialiseOptions);
+            await strategy.deinitialize();
+
+            jest.spyOn(paymentIntegrationService.getState(), 'getPaymentMethod').mockImplementation(
+                (methodId: string) =>
+                    methodId === 'checkout_session'
+                        ? { ...checkoutSessionMethod, clientToken: 'pi_3UgUI3_secret_abc' }
+                        : undefined,
+            );
+            (element.on as jest.Mock).mockClear();
+
+            await strategy.initialize(initialiseOptions);
+
+            const [, confirmHandler] = (element.on as jest.Mock).mock.calls.find(
+                ([name]) => name === StripeElementEvent.CONFIRM,
+            );
+
+            await confirmHandler(mockStripeAddress).catch(() => undefined);
+
+            expect(
+                stripeIntegrationService.selectCheckoutSessionShippingOption,
+            ).not.toHaveBeenCalled();
+        });
+
+        it('falls back to the PaymentIntent path when the experiment value is missing', async () => {
+            jest.spyOn(paymentIntegrationService.getState(), 'getPaymentMethod').mockImplementation(
+                (methodId: string) =>
+                    methodId === 'checkout_session'
+                        ? {
+                              ...checkoutSessionMethod,
+                              initializationData: {
+                                  ...checkoutSessionMethod.initializationData,
+                                  migrateLinkButtonToCheckoutSession: undefined,
+                              },
+                          }
+                        : undefined,
+            );
+
+            await strategy.initialize(initialiseOptions);
+
+            expect(scriptLoader.getStripeCheckout).not.toHaveBeenCalled();
+            expect(stripeClient.elements).toHaveBeenCalled();
+        });
+
+        it('falls back to the PaymentIntent path when the token is a PaymentIntent client secret', async () => {
+            jest.spyOn(paymentIntegrationService.getState(), 'getPaymentMethod').mockImplementation(
+                (methodId: string) =>
+                    methodId === 'checkout_session'
+                        ? { ...checkoutSessionMethod, clientToken: 'pi_3UgUI3_secret_abc' }
+                        : undefined,
+            );
+
+            await strategy.initialize(initialiseOptions);
+
+            expect(scriptLoader.getStripeCheckout).not.toHaveBeenCalled();
+            expect(stripeClient.elements).toHaveBeenCalled();
+        });
+
+        describe('shipping events', () => {
+            const address = { city: 'Miami', state: 'FL', postal_code: '091-22', country: 'US' };
+
+            beforeEach(async () => {
+                await strategy.initialize(initialiseOptions);
+            });
+
+            const emit = (eventName: StripeElementEvent, event: unknown) => {
+                const [, handler] = (element.on as jest.Mock).mock.calls.find(
+                    ([name]) => name === eventName,
+                );
+
+                return handler(event);
+            };
+
+            it('accepts the shipping address and syncs the session when rates are available', async () => {
+                const runServerUpdate = jest.fn(async (update: () => Promise<unknown>) => {
+                    await update();
+
+                    return { type: StripeLoadActionsResultType.SUCCESS };
+                });
+
+                const result = await emit(StripeElementEvent.SHIPPING_ADDRESS_CHANGE, {
+                    address,
+                    runServerUpdate,
+                });
+
+                expect(paymentIntegrationService.updateShippingAddress).toHaveBeenCalled();
+                expect(runServerUpdate).toHaveBeenCalled();
+                expect(paymentIntegrationService.loadPaymentMethod).toHaveBeenCalledWith(
+                    'stripeocs',
+                    { params: { method: 'checkout_session' } },
+                );
+                expect(result).toEqual({ type: StripeCheckoutShippingChangeResultType.ACCEPT });
+            });
+
+            it('accepts the shipping address when the session update resolves with no value', async () => {
+                const runServerUpdate = jest.fn().mockResolvedValue(undefined);
+
+                const result = await emit(StripeElementEvent.SHIPPING_ADDRESS_CHANGE, {
+                    address,
+                    runServerUpdate,
+                });
+
+                expect(result).toEqual({ type: StripeCheckoutShippingChangeResultType.ACCEPT });
+            });
+
+            it('rejects the shipping address when the session update fails', async () => {
+                const runServerUpdate = jest.fn().mockResolvedValue({
+                    type: StripeLoadActionsResultType.ERROR,
+                });
+
+                const result = await emit(StripeElementEvent.SHIPPING_ADDRESS_CHANGE, {
+                    address,
+                    runServerUpdate,
+                });
+
+                expect(runServerUpdate).toHaveBeenCalled();
+                expect(result).toEqual({ type: StripeCheckoutShippingChangeResultType.REJECT });
+            });
+
+            it('rejects the rate change when the session update fails', async () => {
+                const runServerUpdate = jest.fn().mockResolvedValue({
+                    type: StripeLoadActionsResultType.ERROR,
+                    error: { message: 'update failed' },
+                });
+
+                const result = await emit(StripeElementEvent.SHIPPING_RATE_CHANGE, {
+                    rate: { id: 'stripe-rate', amount: 500, displayName: 'Standard' },
+                    runServerUpdate,
+                });
+
+                expect(runServerUpdate).toHaveBeenCalled();
+                expect(result).toEqual({ type: StripeCheckoutShippingChangeResultType.REJECT });
+            });
+
+            it('rejects the shipping address when there are no shipping options', async () => {
+                jest.spyOn(paymentIntegrationService.getState(), 'getConsignments').mockReturnValue(
+                    [{ availableShippingOptions: [] }] as any,
+                );
+
+                const runServerUpdate = jest.fn();
+
+                const result = await emit(StripeElementEvent.SHIPPING_ADDRESS_CHANGE, {
+                    address,
+                    runServerUpdate,
+                });
+
+                expect(runServerUpdate).not.toHaveBeenCalled();
+                expect(result).toEqual({ type: StripeCheckoutShippingChangeResultType.REJECT });
+            });
+
+            it('matches the selected rate to a BC option by display name and accepts', async () => {
+                const runServerUpdate = jest.fn(async (update: () => Promise<unknown>) => {
+                    await update();
+
+                    return { type: StripeLoadActionsResultType.SUCCESS };
+                });
+
+                const result = await emit(StripeElementEvent.SHIPPING_RATE_CHANGE, {
+                    rate: { id: 'stripe-rate', amount: 500, displayName: 'Standard' },
+                    runServerUpdate,
+                });
+
+                expect(paymentIntegrationService.selectShippingOption).toHaveBeenCalledWith(
+                    'opt-1',
+                );
+                expect(runServerUpdate).toHaveBeenCalled();
+                expect(result).toEqual({ type: StripeCheckoutShippingChangeResultType.ACCEPT });
+            });
+
+            it('rejects the rate change when no BC option matches the display name', async () => {
+                const result = await emit(StripeElementEvent.SHIPPING_RATE_CHANGE, {
+                    rate: { id: 'x', amount: 1, displayName: 'Unknown' },
+                    runServerUpdate: jest.fn(),
+                });
+
+                expect(paymentIntegrationService.selectShippingOption).not.toHaveBeenCalled();
+                expect(result).toEqual({ type: StripeCheckoutShippingChangeResultType.REJECT });
+            });
+        });
+
+        describe('confirm', () => {
+            const sessionWithRates = {
+                id: 'cs_test_123',
+                shippingOptions: [
+                    { id: 'rate-1', amount: 500, displayName: 'Standard' },
+                    { id: 'rate-2', amount: 1500, displayName: 'Express' },
+                ],
+            };
+
+            const confirm = () => {
+                const [, handler] = (element.on as jest.Mock).mock.calls.find(
+                    ([name]) => name === StripeElementEvent.CONFIRM,
+                );
+
+                return handler(mockStripeAddress);
+            };
+
+            beforeEach(async () => {
+                jest.spyOn(paymentIntegrationService, 'submitOrder')
+                    .mockReset()
+                    .mockResolvedValue(undefined as any);
+                jest.spyOn(paymentIntegrationService, 'submitPayment')
+                    .mockReset()
+                    .mockResolvedValue(undefined as any);
+                jest.spyOn(stripeIntegrationService, 'isAdditionalActionError').mockReturnValue(
+                    false,
+                );
+                jest.spyOn(stripeActions, 'getSession').mockResolvedValue(sessionWithRates as any);
+
+                delete (window as any).location;
+                (window as any).location = {
+                    ...window.location,
+                    replace: jest.fn(),
+                };
+
+                await strategy.initialize(initialiseOptions);
+            });
+
+            it('applies the selected shipping rate to the session before submitting the order', async () => {
+                await confirm();
+
+                expect(stripeActions.runServerUpdate).toHaveBeenCalled();
+                expect(
+                    stripeIntegrationService.selectCheckoutSessionShippingOption,
+                ).toHaveBeenCalledWith(stripeActions);
+                expect(paymentIntegrationService.submitPayment).toHaveBeenCalledWith(
+                    expect.objectContaining({
+                        paymentData: {
+                            formattedPayload: expect.objectContaining({
+                                credit_card_token: { token: 'cs_test_123' },
+                            }),
+                        },
+                    }),
+                );
+                expect(
+                    (stripeIntegrationService.selectCheckoutSessionShippingOption as jest.Mock).mock
+                        .invocationCallOrder[0],
+                ).toBeLessThan(
+                    (paymentIntegrationService.submitOrder as jest.Mock).mock
+                        .invocationCallOrder[0],
+                );
+            });
+
+            it('confirms without a shipping address when the cart has only digital items', async () => {
+                const cartMock = getCart();
+
+                cartMock.lineItems.physicalItems = [];
+                jest.spyOn(paymentIntegrationService.getState(), 'getCart').mockReturnValue(
+                    cartMock,
+                );
+
+                const [, handler] = (element.on as jest.Mock).mock.calls.find(
+                    ([name]) => name === StripeElementEvent.CONFIRM,
+                );
+                const { shippingAddress, ...digitalEvent } = mockStripeAddress;
+
+                await handler(digitalEvent);
+
+                expect(paymentIntegrationService.submitOrder).toHaveBeenCalled();
+                expect(paymentIntegrationService.submitPayment).toHaveBeenCalled();
+            });
+
+            it('completes the checkout when the payment succeeds without an additional action', async () => {
+                await confirm();
+
+                expect(paymentIntegrationService.submitPayment).toHaveBeenCalledTimes(1);
+                expect(stripeActions.confirm).not.toHaveBeenCalled();
+                expect(window.location.replace).toHaveBeenCalledWith(
+                    '/checkout/order-confirmation',
+                );
+            });
+
+            it('does not complete the checkout twice when an additional action is required', async () => {
+                jest.spyOn(stripeIntegrationService, 'isAdditionalActionError').mockReturnValue(
+                    true,
+                );
+                jest.spyOn(paymentIntegrationService, 'submitPayment')
+                    .mockRejectedValueOnce({
+                        body: {
+                            errors: [{ code: 'additional_action_required' }],
+                            additional_action_required: {
+                                data: { redirect_url: 'https://redirect.test' },
+                            },
+                        },
+                    })
+                    .mockResolvedValueOnce(undefined as any);
+                jest.spyOn(stripeActions, 'confirm').mockResolvedValue({
+                    type: StripeLoadActionsResultType.SUCCESS,
+                    session: { id: 'cs_confirmed' },
+                } as any);
+
+                await confirm();
+
+                expect(window.location.replace).toHaveBeenCalledTimes(1);
+            });
+
+            it('does not complete the checkout when the payment fails', async () => {
+                jest.spyOn(paymentIntegrationService, 'submitPayment').mockRejectedValueOnce(
+                    new Error('payment failed'),
+                );
+
+                await expect(confirm()).rejects.toThrow('payment failed');
+
+                expect(window.location.replace).not.toHaveBeenCalled();
+            });
+
+            it('does not use the PaymentIntent confirm flow', async () => {
+                await confirm();
+
+                expect(stripeClient.confirmPayment).not.toHaveBeenCalled();
+            });
+
+            it('does not submit the order when applying the selected shipping rate fails', async () => {
+                jest.spyOn(
+                    stripeIntegrationService,
+                    'selectCheckoutSessionShippingOption',
+                ).mockRejectedValue(new PaymentMethodFailedError('rate failed'));
+
+                await expect(confirm()).rejects.toThrow('rate failed');
+
+                expect(paymentIntegrationService.submitOrder).not.toHaveBeenCalled();
+            });
+
+            it('confirms through the Checkout Session actions when additional action is required', async () => {
+                const additionalActionError = {
+                    body: {
+                        errors: [{ code: 'additional_action_required' }],
+                        additional_action_required: {
+                            data: { redirect_url: 'https://redirect.test' },
+                        },
+                    },
+                };
+
+                jest.spyOn(stripeIntegrationService, 'isAdditionalActionError').mockReturnValue(
+                    true,
+                );
+                jest.spyOn(paymentIntegrationService, 'submitPayment')
+                    .mockRejectedValueOnce(additionalActionError)
+                    .mockResolvedValueOnce(undefined as any);
+                jest.spyOn(stripeActions, 'confirm').mockResolvedValue({
+                    type: StripeLoadActionsResultType.SUCCESS,
+                    session: { id: 'cs_confirmed' },
+                } as any);
+
+                await confirm();
+
+                expect(stripeActions.confirm).toHaveBeenCalledWith({
+                    expressCheckoutConfirmEvent: mockStripeAddress,
+                    redirect: StripeStringConstants.IF_REQUIRED,
+                    returnUrl: 'https://redirect.test',
+                });
+                expect(stripeClient.confirmPayment).not.toHaveBeenCalled();
+                expect(paymentIntegrationService.submitPayment).toHaveBeenLastCalledWith(
+                    expect.objectContaining({
+                        paymentData: {
+                            formattedPayload: expect.objectContaining({
+                                credit_card_token: { token: 'cs_confirmed' },
+                            }),
+                        },
+                    }),
+                );
+            });
+
+            it('throws when Checkout Session confirmation fails', async () => {
+                jest.spyOn(stripeIntegrationService, 'isAdditionalActionError').mockReturnValue(
+                    true,
+                );
+                jest.spyOn(paymentIntegrationService, 'submitPayment').mockRejectedValueOnce({
+                    body: {
+                        errors: [{ code: 'additional_action_required' }],
+                        additional_action_required: { data: { redirect_url: 'x' } },
+                    },
+                });
+                jest.spyOn(stripeActions, 'confirm').mockResolvedValue({
+                    type: StripeLoadActionsResultType.ERROR,
+                    error: { message: '3ds failed' },
+                });
+
+                await expect(confirm()).rejects.toThrow('3ds failed');
             });
         });
     });
