@@ -16,6 +16,7 @@ export enum ExtensionRegion {
     ShippingShippingAddressFormAfter = 'shipping.shippingAddressForm.after',
     ShippingSelectedShippingMethod = 'shipping.selectedShippingMethod',
     PaymentPaymentMethodListBefore = 'payment.paymentMethodList.before',
+    PaymentPaymentMethodListAfter = 'payment.paymentMethodList.after',
     SummaryAfter = 'summary.after',
     SummaryLastItemAfter = 'summary.lastItem.after',
     GlobalWebWorker = 'global',
