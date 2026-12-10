@@ -374,6 +374,56 @@ describe('BigCommercePaymentsVenmoButtonStrategy', () => {
             expect(bigCommercePaymentsSdkRenderMock).toHaveBeenCalled();
         });
 
+        it('calls onReady once the button render is completed', async () => {
+            const onReady = jest.fn();
+            let resolveRender: () => void = jest.fn();
+
+            jest.spyOn(paypalSdk, 'Buttons').mockImplementation(() => ({
+                isEligible: jest.fn(() => true),
+                render: jest.fn(
+                    () =>
+                        new Promise<void>((resolve) => {
+                            resolveRender = resolve;
+                        }),
+                ),
+                close: jest.fn(),
+            }));
+
+            await strategy.initialize({ ...initializationOptions, onReady });
+
+            expect(onReady).not.toHaveBeenCalled();
+
+            resolveRender();
+            await new Promise((resolve) => setTimeout(resolve, 0));
+
+            expect(onReady).toHaveBeenCalledTimes(1);
+        });
+
+        it('does not call onReady if the button is not eligible', async () => {
+            const onReady = jest.fn();
+
+            jest.spyOn(paypalSdk, 'Buttons').mockImplementation(() => ({
+                isEligible: jest.fn(() => false),
+                render: jest.fn(),
+                close: jest.fn(),
+            }));
+
+            await strategy.initialize({ ...initializationOptions, onReady });
+            await new Promise((resolve) => setTimeout(resolve, 0));
+
+            expect(onReady).not.toHaveBeenCalled();
+        });
+
+        it('does not call onReady if initialization fails', async () => {
+            const onReady = jest.fn();
+
+            await expect(
+                strategy.initialize({ ...initializationOptions, methodId: '', onReady }),
+            ).rejects.toThrow();
+
+            expect(onReady).not.toHaveBeenCalled();
+        });
+
         it('calls onEligibilityFailure when Venmo button if it is not eligible', async () => {
             const bigCommercePaymentsSdkRenderMock = jest.fn();
 

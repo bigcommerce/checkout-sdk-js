@@ -559,6 +559,26 @@ describe('GooglePayButtonStrategy', () => {
             }
         });
 
+        it('should call onReady once the payment button is added', async () => {
+            const onReady = jest.fn();
+
+            await buttonStrategy.initialize({ ...options, onReady });
+
+            expect(onReady).toHaveBeenCalledTimes(1);
+        });
+
+        it('should not call onReady if initialization fails', async () => {
+            const onReady = jest.fn();
+
+            jest.spyOn(processor, 'initialize').mockRejectedValue(
+                new Error('Google Pay is not supported'),
+            );
+
+            await expect(buttonStrategy.initialize({ ...options, onReady })).rejects.toThrow();
+
+            expect(onReady).not.toHaveBeenCalled();
+        });
+
         it('should add payment button', async () => {
             await buttonStrategy.initialize(options);
 

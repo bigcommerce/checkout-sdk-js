@@ -28,7 +28,7 @@ export default class BigCommercePaymentsVenmoButtonStrategy implements CheckoutB
         options: CheckoutButtonInitializeOptions &
             WithBigCommercePaymentsVenmoButtonInitializeOptions,
     ): Promise<void> {
-        const { bigcommerce_payments_venmo, containerId, methodId } = options;
+        const { bigcommerce_payments_venmo, containerId, methodId, onReady } = options;
         const { buyNowInitializeOptions, currencyCode: providedCurrencyCode } =
             bigcommerce_payments_venmo || {};
 
@@ -86,7 +86,7 @@ export default class BigCommercePaymentsVenmoButtonStrategy implements CheckoutB
             false,
         );
 
-        this.renderButton(containerId, methodId, bigcommerce_payments_venmo);
+        this.renderButton(containerId, methodId, bigcommerce_payments_venmo, onReady);
     }
 
     deinitialize(): Promise<void> {
@@ -97,6 +97,7 @@ export default class BigCommercePaymentsVenmoButtonStrategy implements CheckoutB
         containerId: string,
         methodId: string,
         bigcommerce_payments_venmo: BigCommercePaymentsVenmoButtonInitializeOptions,
+        onReady?: () => void,
     ): void {
         const { buyNowInitializeOptions, style, onEligibilityFailure } = bigcommerce_payments_venmo;
 
@@ -127,7 +128,7 @@ export default class BigCommercePaymentsVenmoButtonStrategy implements CheckoutB
         const paypalButtonRender = paypalSdk.Buttons(buttonRenderOptions);
 
         if (paypalButtonRender.isEligible()) {
-            paypalButtonRender.render(`#${containerId}`);
+            Promise.resolve(paypalButtonRender.render(`#${containerId}`)).then(() => onReady?.());
         } else if (onEligibilityFailure && typeof onEligibilityFailure === 'function') {
             onEligibilityFailure();
         } else {

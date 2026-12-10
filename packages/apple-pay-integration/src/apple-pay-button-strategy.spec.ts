@@ -124,6 +124,35 @@ describe('ApplePayButtonStrategy', () => {
             expect(children).toHaveLength(1);
         });
 
+        it('calls onReady once the button is added to the DOM', async () => {
+            const onReady = jest.fn();
+            let childrenCountOnReady = 0;
+
+            onReady.mockImplementation(() => {
+                childrenCountOnReady = container.children.length;
+            });
+
+            await strategy.initialize({ ...getApplePayButtonInitializationOptions(), onReady });
+
+            expect(onReady).toHaveBeenCalledTimes(1);
+            expect(childrenCountOnReady).toBe(1);
+        });
+
+        it('does not call onReady if initialization fails', async () => {
+            const onReady = jest.fn();
+
+            await expect(
+                strategy.initialize({
+                    containerId: '',
+                    methodId: ApplePayButtonMethodType.APPLEPAY,
+                    params: {},
+                    onReady,
+                }),
+            ).rejects.toThrow(MissingDataError);
+
+            expect(onReady).not.toHaveBeenCalled();
+        });
+
         it('doesnt call verifyCheckoutSpamProtection if cart undefined', async () => {
             jest.spyOn(paymentIntegrationService.getState(), 'getCart').mockReturnValue(undefined);
             paymentIntegrationService.verifyCheckoutSpamProtection = jest.fn();

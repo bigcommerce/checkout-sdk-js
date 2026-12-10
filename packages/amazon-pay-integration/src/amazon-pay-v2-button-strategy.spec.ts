@@ -100,6 +100,40 @@ describe('AmazonPayV2ButtonStrategy', () => {
             expect(paymentIntegrationService.loadDefaultCheckout).not.toHaveBeenCalled();
         });
 
+        it('calls onReady once the button is rendered', async () => {
+            const onReady = jest.fn();
+
+            jest.spyOn(amazonPayV2PaymentProcessor, 'renderAmazonPayButton').mockReturnValue(
+                document.createElement('div'),
+            );
+
+            await strategy.initialize({ ...checkoutButtonOptions, onReady });
+
+            expect(onReady).toHaveBeenCalledTimes(1);
+        });
+
+        it('does not call onReady if the button container is not found', async () => {
+            const onReady = jest.fn();
+
+            jest.spyOn(amazonPayV2PaymentProcessor, 'renderAmazonPayButton').mockReturnValue(
+                undefined,
+            );
+
+            await strategy.initialize({ ...checkoutButtonOptions, onReady });
+
+            expect(onReady).not.toHaveBeenCalled();
+        });
+
+        it('does not call onReady if initialization fails', async () => {
+            const onReady = jest.fn();
+
+            await expect(
+                strategy.initialize({ ...checkoutButtonOptions, methodId: '', onReady }),
+            ).rejects.toThrow();
+
+            expect(onReady).not.toHaveBeenCalled();
+        });
+
         it('should render the button', async () => {
             await strategy.initialize(checkoutButtonOptions);
 

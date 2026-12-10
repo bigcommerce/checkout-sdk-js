@@ -46,6 +46,19 @@ The identifier of the payment method.
 
 ***
 
+### onReady?
+
+> `optional` **onReady?**: () => `void`
+
+A callback that gets called when the button is rendered and ready.
+Providers that do not support it ignore it.
+
+#### Returns
+
+`void`
+
+***
+
 ### params?
 
 > `optional` **params?**: `object`

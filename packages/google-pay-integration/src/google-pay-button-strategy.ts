@@ -125,6 +125,10 @@ export default class GooglePayButtonStrategy implements CheckoutButtonStrategy {
                 buttonType: buttonType ?? 'plain',
                 onClick: this._handleClick(onError),
             });
+
+        if (this._paymentButton) {
+            options.onReady?.();
+        }
     }
 
     deinitialize(): Promise<void> {
