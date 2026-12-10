@@ -23,6 +23,7 @@ import { ApplePayGatewayType } from './apple-pay';
 import { WithApplePayPaymentInitializeOptions } from './apple-pay-payment-initialize-options';
 import ApplePayScriptLoader from './apple-pay-script-loader';
 import ApplePaySessionFactory from './apple-pay-session-factory';
+import getApplePayShopperCurrency from './apple-pay-shopper-currency';
 
 const validationEndpoint = (bigPayEndpoint: string) =>
     `${bigPayEndpoint}/api/public/v1/payments/applepay/validate_merchant`;
@@ -146,27 +147,28 @@ export default class ApplePayPaymentStrategy implements PaymentStrategy {
         } = paymentMethod;
 
         const { grandTotal, isStoreCreditApplied, outstandingBalance } = checkout;
+        // PAYPAL-7593 (PoC): the sheet in the currency the shopper chose to pay in (BCP only)
+        const shopperCurrency = getApplePayShopperCurrency(state, paymentMethod);
+        const formatAmount = (amount: number) =>
+            shopperCurrency ? shopperCurrency.convert(amount) : amount.toFixed(decimalPlaces);
 
         const lineItems: ApplePayJS.ApplePayLineItem[] = [
             {
                 label: this._subTotalLabel,
-                // eslint-disable-next-line @typescript-eslint/no-unnecessary-template-expression
-                amount: `${checkout.subtotal.toFixed(decimalPlaces)}`,
+                amount: formatAmount(checkout.subtotal),
             },
         ];
 
         checkout.taxes.forEach((tax) =>
             lineItems.push({
                 label: tax.name,
-                // eslint-disable-next-line @typescript-eslint/no-unnecessary-template-expression
-                amount: `${tax.amount.toFixed(decimalPlaces)}`,
+                amount: formatAmount(tax.amount),
             }),
         );
 
         lineItems.push({
             label: this._shippingLabel,
-            // eslint-disable-next-line @typescript-eslint/no-unnecessary-template-expression
-            amount: `${checkout.shippingCostTotal.toFixed(decimalPlaces)}`,
+            amount: formatAmount(checkout.shippingCostTotal),
         });
 
         if (isStoreCreditApplied) {
@@ -174,20 +176,19 @@ export default class ApplePayPaymentStrategy implements PaymentStrategy {
 
             lineItems.push({
                 label: this._storeCreditLabel,
-                amount: `-${Math.min(grandTotal, storeCredit).toFixed(decimalPlaces)}`,
+                amount: `-${formatAmount(Math.min(grandTotal, storeCredit))}`,
             });
         }
 
         return {
             countryCode: storeCountryCode,
-            currencyCode: code,
+            currencyCode: shopperCurrency ? shopperCurrency.currencyCode : code,
             merchantCapabilities,
             supportedNetworks,
             lineItems,
             total: {
                 label: storeName,
-                // eslint-disable-next-line @typescript-eslint/no-unnecessary-template-expression
-                amount: `${outstandingBalance.toFixed(decimalPlaces)}`,
+                amount: formatAmount(outstandingBalance),
                 type: 'final',
             },
         };
