@@ -104,6 +104,9 @@ declare class StripeLinkV2ButtonStrategy implements CheckoutButtonStrategy {
     private loadingIndicator;
     private _stripeClient?;
     private _stripeElements?;
+    private _stripeCheckout?;
+    private _gatewayId?;
+    private _cachedMethodId?;
     private _linkV2Element?;
     private _amountTransformer?;
     private _onComplete?;
@@ -119,13 +122,24 @@ declare class StripeLinkV2ButtonStrategy implements CheckoutButtonStrategy {
     executePaymentMethodCheckout(): Promise<void>;
     deinitialize(): Promise<void>;
     private _mountExpressCheckoutElement;
+    private _mountCheckoutSessionExpressCheckoutElement;
     /** Events * */
     private _initializeEvents;
     private _onShippingAddressChange;
+    private _mapPartialShippingAddress;
+    private _initializeCheckoutSessionShippingEvents;
+    private _onCheckoutSessionShippingAddressChange;
+    private _onCheckoutSessionShippingRateChange;
+    private _syncCheckoutSessionShippingChange;
+    private _getShippingOptionIdByRate;
     private _onCancel;
     private _onShippingRateChange;
     /** Confirm methods * */
     private _onConfirm;
+    private _onCheckoutSessionConfirm;
+    private _processCheckoutSessionAdditionalAction;
+    private _getStripeCheckoutActionsOrThrow;
+    private _syncCheckoutSession;
     private _updateShippingAndBillingAddress;
     private _mapShippingAddress;
     private _mapBillingAddress;
@@ -135,6 +149,11 @@ declare class StripeLinkV2ButtonStrategy implements CheckoutButtonStrategy {
     private _getPaymentPayload;
     /** Utils * */
     private _shouldRequireShippingAddress;
+    private _isCheckoutSessionExperimentOn;
+    private _isCheckoutSessionTokenMissing;
+    private _isCheckoutSessionMethod;
+    private _isCheckoutSessionToken;
+    private _loadCheckoutSessionPaymentMethod;
     private _updateDisplayedPrice;
     private _getCurrency;
     private _getTotalPrice;

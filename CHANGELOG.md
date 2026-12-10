@@ -2,6 +2,13 @@
 
 All notable changes to this project will be documented in this file. See [standard-version](https://github.com/conventional-changelog/standard-version) for commit guidelines.
 
+## [1.1007.0](https://github.com/bigcommerce/checkout-sdk-js/compare/v1.1006.0...v1.1007.0) (2026-12-10)
+
+
+### Features
+
+* **payment:** STRIPE-1824 [FE] Stripe Link V2: add Checkout Session support to the cart page button strategy ([#3505](https://github.com/bigcommerce/checkout-sdk-js/issues/3505)) ([c81b802](https://github.com/bigcommerce/checkout-sdk-js/commit/c81b802d78ba591fd7bb625e1ae16c2371ace36f))
+
 ## [1.1006.0](https://github.com/bigcommerce/checkout-sdk-js/compare/v1.1005.0...v1.1006.0) (2026-12-09)
 
 
