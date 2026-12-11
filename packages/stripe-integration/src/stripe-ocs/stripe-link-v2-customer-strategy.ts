@@ -72,6 +72,7 @@ export default class StripeLinkV2CustomerStrategy implements CustomerStrategy {
     private _captureMethod?: 'automatic' | 'manual';
     private _currencyCode?: string;
     private _cachedMethodId?: string;
+    private _pendingShippingRateUpdate: Promise<unknown> = Promise.resolve();
 
     constructor(
         private paymentIntegrationService: PaymentIntegrationService,
@@ -349,6 +350,8 @@ export default class StripeLinkV2CustomerStrategy implements CustomerStrategy {
         runServerUpdate,
     }: StripeCheckoutShippingAddressChangeEvent): Promise<StripeCheckoutShippingChangeResult> {
         try {
+            await this._pendingShippingRateUpdate;
+
             await this.paymentIntegrationService.updateShippingAddress(
                 this._mapPartialShippingAddress(address),
             );
@@ -377,16 +380,29 @@ export default class StripeLinkV2CustomerStrategy implements CustomerStrategy {
 
             await this._handleShippingOptionChange(shippingOptionId);
 
-            setTimeout(() => {
-                void this._getStripeCheckoutActionsOrThrow()
-                    .then(async (actions) => actions.updateShippingOption(rate.id))
-                    .catch(noop);
-            }, 0);
+            this._scheduleShippingRateUpdate(rate.displayName);
 
             return { type: StripeCheckoutShippingChangeResultType.ACCEPT };
         } catch {
             return { type: StripeCheckoutShippingChangeResultType.REJECT };
         }
+    }
+
+    private _scheduleShippingRateUpdate(displayName: string): void {
+        this._pendingShippingRateUpdate = this._pendingShippingRateUpdate
+            .then(async () => new Promise((resolve) => setTimeout(resolve, 0)))
+            .then(async () => this._getStripeCheckoutActionsOrThrow())
+            .then(async (actions) => {
+                const { shippingOptions } = await actions.getSession();
+                const shippingRate = shippingOptions?.find(
+                    ({ displayName: name }) => name === displayName,
+                );
+
+                if (shippingRate) {
+                    await actions.updateShippingOption(shippingRate.id);
+                }
+            })
+            .catch(noop);
     }
 
     private async _syncCheckoutSessionShippingChange(
@@ -453,6 +469,8 @@ export default class StripeLinkV2CustomerStrategy implements CustomerStrategy {
     }
 
     private async _onCheckoutSessionConfirm(event: StripeEventType, methodId: string) {
+        await this._pendingShippingRateUpdate;
+
         if (
             !('billingDetails' in event) ||
             (this._shouldRequireShippingAddress() && !('shippingAddress' in event))

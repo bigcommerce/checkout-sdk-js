@@ -1595,6 +1595,15 @@ describe('StripeLinkV2CustomerStrategy', () => {
                 await strategy.initialize(initialiseOptions);
             });
 
+            beforeEach(() => {
+                jest.spyOn(stripeActions, 'getSession').mockResolvedValue({
+                    shippingOptions: [
+                        { id: 'fresh-standard-id', displayName: 'Standard' },
+                        { id: 'fresh-express-id', displayName: 'Express' },
+                    ],
+                } as any);
+            });
+
             const emit = (eventName: StripeElementEvent, event: unknown) => {
                 const [, handler] = (element.on as jest.Mock).mock.calls.find(
                     ([name]) => name === eventName,
@@ -1684,21 +1693,86 @@ describe('StripeLinkV2CustomerStrategy', () => {
                 jest.useRealTimers();
             });
 
-            it('applies the clicked rate to the session after the handler resolves', async () => {
-                jest.useFakeTimers();
+            const flushTimers = async () => new Promise((resolve) => setTimeout(resolve, 5));
 
-                await emit(StripeElementEvent.SHIPPING_RATE_CHANGE, {
-                    rate: { id: 'stripe-rate', amount: 500, displayName: 'Standard' },
-                    runServerUpdate: jest.fn(),
-                });
+            const rateChange = {
+                rate: { id: 'stripe-rate', amount: 500, displayName: 'Standard' },
+                runServerUpdate: jest.fn(),
+            };
+
+            it('applies the clicked rate to the session by name after the handler resolves', async () => {
+                await emit(StripeElementEvent.SHIPPING_RATE_CHANGE, rateChange);
 
                 expect(stripeActions.updateShippingOption).not.toHaveBeenCalled();
 
-                jest.runAllTimers();
-                jest.useRealTimers();
-                await new Promise((resolve) => process.nextTick(resolve));
+                await flushTimers();
 
-                expect(stripeActions.updateShippingOption).toHaveBeenCalledWith('stripe-rate');
+                expect(stripeActions.updateShippingOption).toHaveBeenCalledWith(
+                    'fresh-standard-id',
+                );
+            });
+
+            it('does not touch the session when the rate is missing from it', async () => {
+                await emit(StripeElementEvent.SHIPPING_RATE_CHANGE, {
+                    ...rateChange,
+                    rate: { id: 'x', amount: 500, displayName: 'Missing' },
+                });
+                await flushTimers();
+
+                expect(stripeActions.updateShippingOption).not.toHaveBeenCalled();
+            });
+
+            it('applies consecutive rate changes one after another, last one wins', async () => {
+                let releaseFirst: () => void = () => undefined;
+
+                (stripeActions.updateShippingOption as jest.Mock).mockImplementationOnce(
+                    async () => new Promise<void>((resolve) => (releaseFirst = resolve)),
+                );
+
+                await emit(StripeElementEvent.SHIPPING_RATE_CHANGE, rateChange);
+                await emit(StripeElementEvent.SHIPPING_RATE_CHANGE, {
+                    ...rateChange,
+                    rate: { id: 'y', amount: 900, displayName: 'Express' },
+                });
+                await flushTimers();
+
+                expect(stripeActions.updateShippingOption).toHaveBeenCalledTimes(1);
+                expect(stripeActions.updateShippingOption).toHaveBeenLastCalledWith(
+                    'fresh-standard-id',
+                );
+
+                releaseFirst();
+                await flushTimers();
+
+                expect(stripeActions.updateShippingOption).toHaveBeenCalledTimes(2);
+                expect(stripeActions.updateShippingOption).toHaveBeenLastCalledWith(
+                    'fresh-express-id',
+                );
+            });
+
+            it('waits for the pending rate update before updating the shipping address', async () => {
+                let releaseUpdate: () => void = () => undefined;
+
+                (stripeActions.updateShippingOption as jest.Mock).mockImplementationOnce(
+                    async () => new Promise<void>((resolve) => (releaseUpdate = resolve)),
+                );
+
+                await emit(StripeElementEvent.SHIPPING_RATE_CHANGE, rateChange);
+                await flushTimers();
+
+                const addressChange = emit(StripeElementEvent.SHIPPING_ADDRESS_CHANGE, {
+                    address,
+                    runServerUpdate: jest.fn(),
+                });
+
+                await flushTimers();
+
+                expect(paymentIntegrationService.updateShippingAddress).not.toHaveBeenCalled();
+
+                releaseUpdate();
+                await addressChange;
+
+                expect(paymentIntegrationService.updateShippingAddress).toHaveBeenCalled();
             });
 
             it('rejects the rate change when no BC option matches the display name', async () => {
