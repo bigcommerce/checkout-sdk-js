@@ -31,6 +31,7 @@ import isGooglePayKey from './guards/is-google-pay-key';
 import {
     CallbackTriggerType,
     ErrorReasonType,
+    GooglePayCardDataResponse,
     GooglePayError,
     GooglePayInitializationData,
     GooglePayPaymentOptions,
@@ -185,6 +186,47 @@ export default class GooglePayPaymentStrategy implements PaymentStrategy {
         return Promise.resolve();
     }
 
+    /**
+     * Completes the payment using the data returned from the Google Pay payment sheet:
+     * passes the token to the backend, creates the order, submits the payment
+     * and redirects to the order confirmation page.
+     *
+     * It doesn't require `initialize` to be called, so it can be reused by other strategies
+     * (e.g. the customer strategy) in order to pay straight from the payment sheet.
+     */
+    async payWithSheetResponse(
+        methodId: keyof WithGooglePayPaymentInitializeOptions,
+        response: GooglePayCardDataResponse,
+    ): Promise<void> {
+        this._methodId = methodId;
+
+        await this._googlePayPaymentProcessor.setExternalCheckoutXhr(methodId, response);
+
+        await this._paymentIntegrationService.loadPaymentMethod(methodId);
+
+        const freshPaymentMethod = this._paymentIntegrationService
+            .getState()
+            .getPaymentMethodOrThrow<GooglePayInitializationData>(methodId);
+
+        await this._googlePayPaymentProcessor.initialize(() => freshPaymentMethod);
+
+        try {
+            await this.execute({
+                useStoreCredit: false,
+                payment: {
+                    methodId,
+                    paymentData: this._getFieldsValues?.() ?? {},
+                },
+            });
+
+            this._completeCheckoutFlow();
+        } catch (error) {
+            await this._paymentIntegrationService.loadCheckout();
+
+            throw error;
+        }
+    }
+
     protected async _handleSubmitPaymentFailure(error: unknown, methodId: string): Promise<void> {
         const isHandleUnsuccessful3dsCheckExperimentOn =
             this._isHandleUnsuccessful3dsCheckExperimentOn();
@@ -304,31 +346,7 @@ export default class GooglePayPaymentStrategy implements PaymentStrategy {
             await this._paymentIntegrationService.updateBillingAddress(billingAddress);
         }
 
-        await this._googlePayPaymentProcessor.setExternalCheckoutXhr(methodId, response);
-
-        await this._paymentIntegrationService.loadPaymentMethod(methodId);
-
-        const freshPaymentMethod = this._paymentIntegrationService
-            .getState()
-            .getPaymentMethodOrThrow<GooglePayInitializationData>(methodId);
-
-        await this._googlePayPaymentProcessor.initialize(() => freshPaymentMethod);
-
-        try {
-            await this.execute({
-                useStoreCredit: false,
-                payment: {
-                    methodId,
-                    paymentData: this._getFieldsValues?.() ?? {},
-                },
-            });
-
-            this._completeCheckoutFlow();
-        } catch (error) {
-            await this._paymentIntegrationService.loadCheckout();
-
-            throw error;
-        }
+        await this.payWithSheetResponse(methodId, response);
     }
 
     protected _completeCheckoutFlow(): void {

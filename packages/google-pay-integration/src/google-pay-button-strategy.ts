@@ -12,15 +12,18 @@ import {
     PaymentMethodCancelledError,
     PaymentMethodFailedError,
 } from '@bigcommerce/checkout-sdk/payment-integration-api';
+import { DEFAULT_CONTAINER_STYLES, LoadingIndicator } from '@bigcommerce/checkout-sdk/ui';
 
 import { WithGooglePayButtonInitializeOptions } from './google-pay-button-initialize-option';
 import GooglePayCustomerInitializeOptions from './google-pay-customer-initialize-options';
 import { WithGooglePayPaymentInitializeOptions } from './google-pay-payment-initialize-options';
 import GooglePayPaymentProcessor from './google-pay-payment-processor';
+import GooglePayPaymentStrategy from './google-pay-payment-strategy';
 import isGooglePayErrorObject from './guards/is-google-pay-error-object';
 import isGooglePayKey from './guards/is-google-pay-key';
 import {
     GooglePayBuyNowInitializeOptions,
+    GooglePayCardDataResponse,
     GooglePayError,
     GooglePayInitializationData,
     GooglePayPaymentDataRequest,
@@ -36,11 +39,26 @@ export default class GooglePayButtonStrategy implements CheckoutButtonStrategy {
     private _currencyCode?: string;
     private _buyNowInitializeOptions?: GooglePayBuyNowInitializeOptions;
     private _countryCode?: string;
+    private _shouldPayImmediately = false;
+    private _paymentStrategy: GooglePayPaymentStrategy;
+    private _loadingIndicator: LoadingIndicator;
+    private _loadingIndicatorContainer?: string;
 
     constructor(
         private _paymentIntegrationService: PaymentIntegrationService,
         private _googlePayPaymentProcessor: GooglePayPaymentProcessor,
-    ) {}
+        paymentStrategy?: GooglePayPaymentStrategy,
+    ) {
+        this._loadingIndicator = new LoadingIndicator({
+            containerStyles: DEFAULT_CONTAINER_STYLES,
+        });
+        this._paymentStrategy =
+            paymentStrategy ??
+            new GooglePayPaymentStrategy(
+                this._paymentIntegrationService,
+                this._googlePayPaymentProcessor,
+            );
+    }
 
     async initialize(
         options: CheckoutButtonInitializeOptions & WithGooglePayButtonInitializeOptions,
@@ -72,7 +90,12 @@ export default class GooglePayButtonStrategy implements CheckoutButtonStrategy {
             buttonType,
             onError,
             filterAvailableShippingOptions,
+            payImmediately,
+            loadingContainerId,
         } = googlePayOptions;
+
+        this._shouldPayImmediately = !!payImmediately;
+        this._loadingIndicatorContainer = loadingContainerId;
 
         let state = this._paymentIntegrationService.getState();
         let paymentMethod: PaymentMethod<GooglePayInitializationData>;
@@ -131,6 +154,9 @@ export default class GooglePayButtonStrategy implements CheckoutButtonStrategy {
         this._paymentButton?.remove();
         this._paymentButton = undefined;
         this._methodId = undefined;
+        this._shouldPayImmediately = false;
+        this._loadingIndicatorContainer = undefined;
+        this._toggleLoadingIndicator(false);
 
         return Promise.resolve();
     }
@@ -174,6 +200,21 @@ export default class GooglePayButtonStrategy implements CheckoutButtonStrategy {
 
     private async _interactWithPaymentSheet(): Promise<void> {
         const response = await this._googlePayPaymentProcessor.showPaymentSheet();
+
+        if (this._shouldPayImmediately) {
+            this._toggleLoadingIndicator(true);
+        }
+
+        try {
+            await this._processPaymentSheetResponse(response);
+        } catch (error) {
+            this._toggleLoadingIndicator(false);
+
+            throw error;
+        }
+    }
+
+    private async _processPaymentSheetResponse(response: GooglePayCardDataResponse): Promise<void> {
         const billingAddress =
             this._googlePayPaymentProcessor.mapToBillingAddressRequestBody(response);
         const shippingAddress =
@@ -191,11 +232,25 @@ export default class GooglePayButtonStrategy implements CheckoutButtonStrategy {
             await this._paymentIntegrationService.updateShippingAddress(shippingAddress);
         }
 
+        if (this._shouldPayImmediately) {
+            await this._paymentStrategy.payWithSheetResponse(this._getMethodOrThrow(), response);
+
+            return;
+        }
+
         await this._googlePayPaymentProcessor.setExternalCheckoutForm(
             this._getMethodOrThrow(),
             response,
             siteLink,
         );
+    }
+
+    private _toggleLoadingIndicator(isLoading: boolean): void {
+        if (isLoading && this._loadingIndicatorContainer) {
+            this._loadingIndicator.show(this._loadingIndicatorContainer);
+        } else {
+            this._loadingIndicator.hide();
+        }
     }
 
     private _getGooglePayClientOptions(): GooglePayPaymentOptions | undefined {
