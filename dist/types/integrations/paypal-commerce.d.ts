@@ -681,8 +681,6 @@ declare interface PayPalCommerceCreditCardsPaymentInitializeOptions {
 declare class PayPalCommerceCreditCardsPaymentStrategy implements PaymentStrategy {
     private paymentIntegrationService;
     private paypalIntegrationService;
-    private paypalSdkScriptLoader;
-    private paypalFastlaneUtils;
     private executionPaymentData?;
     private isCreditCardForm?;
     private isCreditCardVaultedForm?;
@@ -695,7 +693,7 @@ declare class PayPalCommerceCreditCardsPaymentStrategy implements PaymentStrateg
     private returnedOrderId?;
     private returnedVaultedToken?;
     private isBankDeclinedAuthentication;
-    constructor(paymentIntegrationService: PaymentIntegrationService, paypalIntegrationService: PayPalIntegrationService, paypalSdkScriptLoader: PayPalSdkScriptLoader, paypalFastlaneUtils: PayPalFastlaneUtils);
+    constructor(paymentIntegrationService: PaymentIntegrationService, paypalIntegrationService: PayPalIntegrationService);
     initialize(options: PaymentInitializeOptions & WithPayPalCommerceCreditCardsPaymentInitializeOptions): Promise<void>;
     execute(payload: OrderRequestBody, options?: PaymentRequestOptions): Promise<void>;
     finalize(): Promise<void>;
@@ -789,13 +787,6 @@ declare class PayPalCommerceCreditCardsPaymentStrategy implements PaymentStrateg
     private onFocusHandler;
     private onBlurHandler;
     private onInputSubmitRequest;
-    /**
-     *
-     * PayPal Commerce Accelerated checkout related methods
-     *
-     */
-    private shouldInitializePayPalFastlane;
-    private initializePayPalFastlaneOrThrow;
 }
 
 declare interface PayPalCommerceCreditCustomerInitializeOptions {
@@ -1343,7 +1334,6 @@ declare interface PayPalCommerceInitializationData {
     isGooglePayEnabled?: boolean;
     merchantId?: string;
     orderId?: string;
-    shouldRenderFields?: boolean;
     shouldRunAcceleratedCheckout?: boolean;
     paymentButtonStyles?: Record<string, PayPalButtonStyleOptions>;
     paypalBNPLConfiguration?: PayPalBNPLConfigurationItem[];

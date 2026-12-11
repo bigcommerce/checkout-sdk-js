@@ -2,6 +2,18 @@
 
 All notable changes to this project will be documented in this file. See [standard-version](https://github.com/conventional-changelog/standard-version) for commit guidelines.
 
+## [1.1008.0](https://github.com/bigcommerce/checkout-sdk-js/compare/v1.1007.0...v1.1008.0) (2026-12-11)
+
+
+### Features
+
+* **payment:** PAYPAL-6031 removed A/B fastlane related code from PPCP credit card strategy ([#3497](https://github.com/bigcommerce/checkout-sdk-js/issues/3497)) ([0962492](https://github.com/bigcommerce/checkout-sdk-js/commit/0962492ff8561be73b49c3d731c84029b0e7c0d3))
+
+
+### Code Refactoring
+
+* **payment:** PAYPAL-7113 cleanup ppcp permanent bool initialization data ([#3496](https://github.com/bigcommerce/checkout-sdk-js/issues/3496)) ([5880914](https://github.com/bigcommerce/checkout-sdk-js/commit/5880914c498254611cc42ae8badf3692c8681a33))
+
 ## [1.1007.0](https://github.com/bigcommerce/checkout-sdk-js/compare/v1.1006.0...v1.1007.0) (2026-12-10)
 
 

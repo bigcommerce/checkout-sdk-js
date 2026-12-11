@@ -871,7 +871,6 @@ declare interface GooglePayPayPalCommerceInitializationData extends GooglePayBas
     isVenmoEnabled?: boolean;
     isGooglePayEnabled?: boolean;
     orderId?: string;
-    shouldRenderFields?: boolean;
     paymentButtonStyles?: Record<string, PayPalButtonStyleOptions>;
 }
 
