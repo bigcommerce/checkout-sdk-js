@@ -514,11 +514,24 @@ describe('PayPalCommerceAlternativeMethodsPaymentStrategy', () => {
     });
 
     describe('#renderFields()', () => {
-        it('throws an error if apmFieldsContainer is not provided', async () => {
-            paymentMethod.initializationData.shouldRenderFields = true;
+        it('does not render fields for SEPA', async () => {
+            jest.spyOn(paypalSdk, 'PaymentFields');
 
+            await strategy.initialize({
+                ...initializationOptions,
+                paypalcommercealternativemethods: {
+                    ...paypalCommerceAlternativeMethodsOptions,
+                    apmFieldsContainer: undefined,
+                },
+            });
+
+            expect(paypalSdk.Buttons).toHaveBeenCalled();
+            expect(paypalSdk.PaymentFields).not.toHaveBeenCalled();
+        });
+
+        it('throws an error if apmFieldsContainer is not provided', async () => {
             const options = {
-                methodId: defaultMethodId,
+                methodId: 'bancontact',
                 gatewayId: defaultGatewayId,
                 paypalcommercealternativemethods: {
                     ...paypalCommerceAlternativeMethodsOptions,
@@ -526,14 +539,10 @@ describe('PayPalCommerceAlternativeMethodsPaymentStrategy', () => {
                 },
             };
 
-            try {
-                await strategy.initialize(options);
-            } catch (error) {
-                expect(error).toBeInstanceOf(InvalidArgumentError);
-            }
+            await expect(strategy.initialize(options)).rejects.toThrow(InvalidArgumentError);
         });
 
-        it('renders apm payment fields', async () => {
+        it('renders fields for other alternative payment methods', async () => {
             const paymentFieldsRenderMock = jest.fn();
             const fieldContainer = document.createElement('div');
 
@@ -544,10 +553,10 @@ describe('PayPalCommerceAlternativeMethodsPaymentStrategy', () => {
                 render: paymentFieldsRenderMock,
             }));
 
-            await strategy.initialize(initializationOptions);
+            await strategy.initialize({ ...initializationOptions, methodId: 'bancontact' });
 
             expect(paypalSdk.PaymentFields).toHaveBeenCalledWith({
-                fundingSource: defaultMethodId,
+                fundingSource: 'bancontact',
                 style: {},
                 fields: {
                     name: {
@@ -558,7 +567,7 @@ describe('PayPalCommerceAlternativeMethodsPaymentStrategy', () => {
                     },
                 },
             });
-            expect(paymentFieldsRenderMock).toHaveBeenCalled();
+            expect(paymentFieldsRenderMock).toHaveBeenCalledWith(defaultApmFieldsContainerId);
         });
     });
 

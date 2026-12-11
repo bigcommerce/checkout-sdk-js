@@ -94,7 +94,7 @@ export default class PayPalCommerceAlternativeMethodsPaymentStrategy implements 
             methodId,
             gatewayId,
         );
-        const { orderId, shouldRenderFields } = paymentMethod.initializationData || {};
+        const { orderId } = paymentMethod.initializationData || {};
         const features = state.getStoreConfigOrThrow().checkoutSettings.features;
 
         this.isOrderApprovedProcessing = isExperimentEnabled(
@@ -123,7 +123,7 @@ export default class PayPalCommerceAlternativeMethodsPaymentStrategy implements 
 
         this.renderButton(methodId, gatewayId, paypalOptions);
 
-        if (shouldRenderFields) {
+        if (methodId !== 'sepa') {
             this.renderFields(methodId, paypalOptions);
         }
     }
