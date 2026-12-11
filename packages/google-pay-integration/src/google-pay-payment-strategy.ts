@@ -197,6 +197,7 @@ export default class GooglePayPaymentStrategy implements PaymentStrategy {
     async payWithSheetResponse(
         methodId: keyof WithGooglePayPaymentInitializeOptions,
         response: GooglePayCardDataResponse,
+        { signOutOnFailure = false }: { signOutOnFailure?: boolean } = {},
     ): Promise<void> {
         this._methodId = methodId;
 
@@ -222,6 +223,10 @@ export default class GooglePayPaymentStrategy implements PaymentStrategy {
             this._completeCheckoutFlow();
         } catch (error) {
             await this._paymentIntegrationService.loadCheckout();
+
+            if (signOutOnFailure) {
+                await this._signOutAfterFailedPayment();
+            }
 
             throw error;
         }
@@ -505,6 +510,21 @@ export default class GooglePayPaymentStrategy implements PaymentStrategy {
             this._loadingIndicator.show(this._loadingIndicatorContainer);
         } else {
             this._loadingIndicator.hide();
+        }
+    }
+
+    private async _signOutAfterFailedPayment(): Promise<void> {
+        try {
+            const providerId = this._paymentIntegrationService
+                .getState()
+                .getPaymentId()?.providerId;
+
+            if (providerId) {
+                await this._googlePayPaymentProcessor.signOut(providerId);
+                await this._paymentIntegrationService.loadCheckout();
+            }
+        } catch {
+            // The original payment error is more important than a failed sign out.
         }
     }
 

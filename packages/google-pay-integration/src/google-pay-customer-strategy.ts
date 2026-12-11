@@ -17,6 +17,7 @@ import { DEFAULT_CONTAINER_STYLES, LoadingIndicator } from '@bigcommerce/checkou
 import GooglePayCustomerInitializeOptions, {
     WithGooglePayCustomerInitializeOptions,
 } from './google-pay-customer-initialize-options';
+import { hasBillingEmail, signOutGuest } from './google-pay-guest-session';
 import GooglePayPaymentProcessor from './google-pay-payment-processor';
 import GooglePayPaymentStrategy from './google-pay-payment-strategy';
 import isGooglePayErrorObject from './guards/is-google-pay-error-object';
@@ -269,9 +270,16 @@ export default class GooglePayCustomerStrategy implements CustomerStrategy {
             this._toggleLoadingIndicator(true);
         }
 
+        const shouldSignOutGuestOnFailure =
+            this._shouldPayImmediately && !hasBillingEmail(this._paymentIntegrationService);
+
         try {
             await this._processPaymentSheetResponse(response);
         } catch (error) {
+            if (shouldSignOutGuestOnFailure) {
+                await signOutGuest(this._paymentIntegrationService);
+            }
+
             this._toggleLoadingIndicator(false);
 
             throw error;
@@ -298,7 +306,9 @@ export default class GooglePayCustomerStrategy implements CustomerStrategy {
         }
 
         if (this._shouldPayImmediately) {
-            await this._paymentStrategy.payWithSheetResponse(this._getMethodId(), response);
+            await this._paymentStrategy.payWithSheetResponse(this._getMethodId(), response, {
+                signOutOnFailure: true,
+            });
 
             return;
         }
