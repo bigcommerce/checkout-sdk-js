@@ -107,6 +107,7 @@ declare class StripeLinkV2ButtonStrategy implements CheckoutButtonStrategy {
     private _stripeCheckout?;
     private _gatewayId?;
     private _cachedMethodId?;
+    private _pendingShippingRateUpdate;
     private _linkV2Element?;
     private _amountTransformer?;
     private _onComplete?;
@@ -130,6 +131,7 @@ declare class StripeLinkV2ButtonStrategy implements CheckoutButtonStrategy {
     private _initializeCheckoutSessionShippingEvents;
     private _onCheckoutSessionShippingAddressChange;
     private _onCheckoutSessionShippingRateChange;
+    private _scheduleShippingRateUpdate;
     private _syncCheckoutSessionShippingChange;
     private _getShippingOptionIdByRate;
     private _onCancel;
@@ -185,6 +187,7 @@ declare class StripeLinkV2CustomerStrategy implements CustomerStrategy {
     private _captureMethod?;
     private _currencyCode?;
     private _cachedMethodId?;
+    private _pendingShippingRateUpdate;
     constructor(paymentIntegrationService: PaymentIntegrationService, scriptLoader: StripeScriptLoader, stripeIntegrationService: StripeIntegrationService, loadingIndicator: LoadingIndicator);
     initialize(options: CustomerInitializeOptions & WithStripeOCSCustomerInitializeOptions): Promise<void>;
     signIn(): Promise<void>;
@@ -201,6 +204,7 @@ declare class StripeLinkV2CustomerStrategy implements CustomerStrategy {
     private _initializeCheckoutSessionShippingEvents;
     private _onCheckoutSessionShippingAddressChange;
     private _onCheckoutSessionShippingRateChange;
+    private _scheduleShippingRateUpdate;
     private _syncCheckoutSessionShippingChange;
     private _getShippingOptionIdByRate;
     private _onCancel;

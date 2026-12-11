@@ -2,6 +2,13 @@
 
 All notable changes to this project will be documented in this file. See [standard-version](https://github.com/conventional-changelog/standard-version) for commit guidelines.
 
+### [1.1008.1](https://github.com/bigcommerce/checkout-sdk-js/compare/v1.1008.0...v1.1008.1) (2026-12-11)
+
+
+### Bug Fixes
+
+* **payment:** STRIPE-2121 [FE] Stripe Link V2: allow to change shipping option within Link modal and adjust total accordingly ([#3517](https://github.com/bigcommerce/checkout-sdk-js/issues/3517)) ([6c8958c](https://github.com/bigcommerce/checkout-sdk-js/commit/6c8958c77740ff30825cc275161e99756c234baa))
+
 ## [1.1008.0](https://github.com/bigcommerce/checkout-sdk-js/compare/v1.1007.0...v1.1008.0) (2026-12-11)
 
 
