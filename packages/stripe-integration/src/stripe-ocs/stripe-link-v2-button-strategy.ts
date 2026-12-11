@@ -118,6 +118,7 @@ export default class StripeLinkV2ButtonStrategy implements CheckoutButtonStrateg
         const { captureMethod } = initializationData;
 
         this._stripeCheckout = undefined;
+        this._pendingShippingRateUpdate = Promise.resolve();
         this._gatewayId = gatewayId;
         this._captureMethod = captureMethod;
         this._stripeClient = await this.scriptLoader.getStripeClient(
@@ -160,6 +161,7 @@ export default class StripeLinkV2ButtonStrategy implements CheckoutButtonStrateg
 
     deinitialize() {
         this._stripeCheckout = undefined;
+        this._pendingShippingRateUpdate = Promise.resolve();
 
         return Promise.resolve();
     }
@@ -376,10 +378,16 @@ export default class StripeLinkV2ButtonStrategy implements CheckoutButtonStrateg
     }
 
     private _scheduleShippingRateUpdate(displayName: string): void {
+        const stripeCheckout = this._stripeCheckout;
+
         this._pendingShippingRateUpdate = this._pendingShippingRateUpdate
             .then(async () => new Promise((resolve) => setTimeout(resolve, 0)))
-            .then(async () => this._getStripeCheckoutActionsOrThrow())
-            .then(async (actions) => {
+            .then(async () => {
+                if (!stripeCheckout || stripeCheckout !== this._stripeCheckout) {
+                    return;
+                }
+
+                const actions = await this._getStripeCheckoutActionsOrThrow();
                 const { shippingOptions } = await actions.getSession();
                 const shippingRate = shippingOptions?.find(
                     ({ displayName: name }) => name === displayName,

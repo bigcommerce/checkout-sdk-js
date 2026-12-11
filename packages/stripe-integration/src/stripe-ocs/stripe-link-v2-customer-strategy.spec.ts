@@ -1712,6 +1712,14 @@ describe('StripeLinkV2CustomerStrategy', () => {
                 );
             });
 
+            it('drops a queued rate update when the strategy is deinitialized', async () => {
+                await emit(StripeElementEvent.SHIPPING_RATE_CHANGE, rateChange);
+                await strategy.deinitialize();
+                await flushTimers();
+
+                expect(stripeActions.updateShippingOption).not.toHaveBeenCalled();
+            });
+
             it('does not touch the session when the rate is missing from it', async () => {
                 await emit(StripeElementEvent.SHIPPING_RATE_CHANGE, {
                     ...rateChange,
