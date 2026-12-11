@@ -95,7 +95,6 @@ export default class GooglePayButtonStrategy implements CheckoutButtonStrategy {
             loadingContainerId,
         } = googlePayOptions;
 
-        this._shouldPayImmediately = !!payImmediately;
         this._loadingIndicatorContainer = loadingContainerId;
 
         let state = this._paymentIntegrationService.getState();
@@ -110,6 +109,8 @@ export default class GooglePayButtonStrategy implements CheckoutButtonStrategy {
             paymentMethod = state.getPaymentMethodOrThrow(this._getMethodOrThrow());
         }
 
+        this._shouldPayImmediately =
+            payImmediately ?? !!paymentMethod.initializationData?.isPlaceOrderInModalExperimentOn;
         this._countryCode = paymentMethod.initializationData?.storeCountry;
         this._googlePayPaymentProcessor.setIsWebViewExperimentOn(
             !!paymentMethod.initializationData?.isWebViewExperimentOn,

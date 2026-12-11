@@ -36,7 +36,7 @@ export interface GooglePayButtonInitializeOptions {
     /**
      * When enabled, the payment is submitted straight after the shopper confirms
      * the Google Pay payment sheet, instead of redirecting them to the checkout page.
-     * By default, it is disabled.
+     * By default, it follows the `isPlaceOrderInModalExperimentOn` flag of the payment method.
      */
     payImmediately?: boolean;
 

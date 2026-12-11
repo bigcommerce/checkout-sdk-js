@@ -71,8 +71,6 @@ export default class GooglePayCustomerStrategy implements CustomerStrategy {
             throw new InvalidArgumentError('Unable to proceed without valid options.');
         }
 
-        // TODO: TEMPORARY HARDCODE for browser testing, restore `!!googlePayOptions.payImmediately`
-        this._shouldPayImmediately = true;
         this._loadingIndicatorContainer = googlePayOptions.loadingContainerId;
 
         let state = this._paymentIntegrationService.getState();
@@ -84,6 +82,10 @@ export default class GooglePayCustomerStrategy implements CustomerStrategy {
             state = await this._paymentIntegrationService.loadPaymentMethod(this._getMethodId());
             paymentMethod = state.getPaymentMethodOrThrow(this._getMethodId());
         }
+
+        this._shouldPayImmediately =
+            googlePayOptions.payImmediately ??
+            !!paymentMethod.initializationData?.isPlaceOrderInModalExperimentOn;
 
         try {
             this._googlePayPaymentProcessor.setIsWebViewExperimentOn(
