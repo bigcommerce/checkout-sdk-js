@@ -12,6 +12,7 @@ import createGooglePayScriptLoader from '../factories/create-google-pay-script-l
 import GooglePayCustomerStrategy from '../google-pay-customer-strategy';
 import GooglePayPaymentProcessor from '../google-pay-payment-processor';
 
+import createGooglePayPayPalCommercePaymentStrategy from './create-google-pay-paypal-commerce-payment-strategy';
 import GooglePayPaypalCommerceGateway from './google-pay-paypal-commerce-gateway';
 
 const createGooglePayPayPalCommerceCustomerStrategy: CustomerStrategyFactory<
@@ -28,6 +29,7 @@ const createGooglePayPayPalCommerceCustomerStrategy: CustomerStrategyFactory<
             createRequestSender(),
             createFormPoster(),
         ),
+        createGooglePayPayPalCommercePaymentStrategy(paymentIntegrationService),
     );
 };
 
