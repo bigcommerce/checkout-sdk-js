@@ -12,14 +12,18 @@ import {
     PaymentMethodCancelledError,
     PaymentMethodFailedError,
 } from '@bigcommerce/checkout-sdk/payment-integration-api';
+import { DEFAULT_CONTAINER_STYLES, LoadingIndicator } from '@bigcommerce/checkout-sdk/ui';
 
 import GooglePayCustomerInitializeOptions, {
     WithGooglePayCustomerInitializeOptions,
 } from './google-pay-customer-initialize-options';
+import { hasBillingEmail, signOutGuest } from './google-pay-guest-session';
 import GooglePayPaymentProcessor from './google-pay-payment-processor';
+import GooglePayPaymentStrategy from './google-pay-payment-strategy';
 import isGooglePayErrorObject from './guards/is-google-pay-error-object';
 import isGooglePayKey from './guards/is-google-pay-key';
 import {
+    GooglePayCardDataResponse,
     GooglePayError,
     GooglePayInitializationData,
     GooglePayPaymentOptions,
@@ -29,11 +33,26 @@ import {
 export default class GooglePayCustomerStrategy implements CustomerStrategy {
     private _paymentButton?: HTMLElement;
     private _methodId?: keyof WithGooglePayCustomerInitializeOptions;
+    private _shouldPayImmediately = false;
+    private _paymentStrategy: GooglePayPaymentStrategy;
+    private _loadingIndicator: LoadingIndicator;
+    private _loadingIndicatorContainer?: string;
 
     constructor(
         private _paymentIntegrationService: PaymentIntegrationService,
         private _googlePayPaymentProcessor: GooglePayPaymentProcessor,
-    ) {}
+        paymentStrategy?: GooglePayPaymentStrategy,
+    ) {
+        this._loadingIndicator = new LoadingIndicator({
+            containerStyles: DEFAULT_CONTAINER_STYLES,
+        });
+        this._paymentStrategy =
+            paymentStrategy ??
+            new GooglePayPaymentStrategy(
+                this._paymentIntegrationService,
+                this._googlePayPaymentProcessor,
+            );
+    }
 
     async initialize(
         options?: CustomerInitializeOptions & WithGooglePayCustomerInitializeOptions,
@@ -52,6 +71,8 @@ export default class GooglePayCustomerStrategy implements CustomerStrategy {
             throw new InvalidArgumentError('Unable to proceed without valid options.');
         }
 
+        this._loadingIndicatorContainer = googlePayOptions.loadingContainerId;
+
         let state = this._paymentIntegrationService.getState();
         let paymentMethod: PaymentMethod<GooglePayInitializationData>;
 
@@ -61,6 +82,10 @@ export default class GooglePayCustomerStrategy implements CustomerStrategy {
             state = await this._paymentIntegrationService.loadPaymentMethod(this._getMethodId());
             paymentMethod = state.getPaymentMethodOrThrow(this._getMethodId());
         }
+
+        this._shouldPayImmediately =
+            googlePayOptions.payImmediately ??
+            !!paymentMethod.initializationData?.isPlaceOrderInModalExperimentOn;
 
         try {
             this._googlePayPaymentProcessor.setIsWebViewExperimentOn(
@@ -106,6 +131,9 @@ export default class GooglePayCustomerStrategy implements CustomerStrategy {
         this._paymentButton?.remove();
         this._paymentButton = undefined;
         this._methodId = undefined;
+        this._shouldPayImmediately = false;
+        this._loadingIndicatorContainer = undefined;
+        this._toggleLoadingIndicator(false);
 
         return Promise.resolve();
     }
@@ -239,6 +267,28 @@ export default class GooglePayCustomerStrategy implements CustomerStrategy {
 
     private async _interactWithPaymentSheet(): Promise<void> {
         const response = await this._googlePayPaymentProcessor.showPaymentSheet();
+
+        if (this._shouldPayImmediately) {
+            this._toggleLoadingIndicator(true);
+        }
+
+        const shouldSignOutGuestOnFailure =
+            this._shouldPayImmediately && !hasBillingEmail(this._paymentIntegrationService);
+
+        try {
+            await this._processPaymentSheetResponse(response);
+        } catch (error) {
+            if (shouldSignOutGuestOnFailure) {
+                await signOutGuest(this._paymentIntegrationService);
+            }
+
+            this._toggleLoadingIndicator(false);
+
+            throw error;
+        }
+    }
+
+    private async _processPaymentSheetResponse(response: GooglePayCardDataResponse): Promise<void> {
         const billingAddress =
             this._googlePayPaymentProcessor.mapToBillingAddressRequestBody(response);
         const shippingAddress =
@@ -257,11 +307,27 @@ export default class GooglePayCustomerStrategy implements CustomerStrategy {
             await this._paymentIntegrationService.updateShippingAddress(shippingAddress);
         }
 
+        if (this._shouldPayImmediately) {
+            await this._paymentStrategy.payWithSheetResponse(this._getMethodId(), response, {
+                signOutOnFailure: true,
+            });
+
+            return;
+        }
+
         await this._googlePayPaymentProcessor.setExternalCheckoutForm(
             this._getMethodId(),
             response,
             siteLink,
         );
+    }
+
+    private _toggleLoadingIndicator(isLoading: boolean): void {
+        if (isLoading && this._loadingIndicatorContainer) {
+            this._loadingIndicator.show(this._loadingIndicatorContainer);
+        } else {
+            this._loadingIndicator.hide();
+        }
     }
 
     private _getMethodId(): keyof WithGooglePayCustomerInitializeOptions {

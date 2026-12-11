@@ -34,6 +34,20 @@ export interface GooglePayButtonInitializeOptions {
     currencyCode?: string;
 
     /**
+     * When enabled, the payment is submitted straight after the shopper confirms
+     * the Google Pay payment sheet, instead of redirecting them to the checkout page.
+     * By default, it follows the `isPlaceOrderInModalExperimentOn` flag of the payment method.
+     */
+    payImmediately?: boolean;
+
+    /**
+     * The ID of an HTML element where a loading spinner is shown while the payment is being
+     * submitted after the shopper confirms the Google Pay payment sheet.
+     * It is used only when `payImmediately` is enabled.
+     */
+    loadingContainerId?: string;
+
+    /**
      * @param shippingOptions - The available shipping options.
      * @returns The filtered shipping options.
      * A function that filters the available shipping options.
