@@ -1649,21 +1649,6 @@ describe('StripeLinkV2CustomerStrategy', () => {
                 expect(result).toEqual({ type: StripeCheckoutShippingChangeResultType.REJECT });
             });
 
-            it('rejects the rate change when the session update fails', async () => {
-                const runServerUpdate = jest.fn().mockResolvedValue({
-                    type: StripeLoadActionsResultType.ERROR,
-                    error: { message: 'update failed' },
-                });
-
-                const result = await emit(StripeElementEvent.SHIPPING_RATE_CHANGE, {
-                    rate: { id: 'stripe-rate', amount: '500', displayName: 'Standard' },
-                    runServerUpdate,
-                });
-
-                expect(runServerUpdate).toHaveBeenCalled();
-                expect(result).toEqual({ type: StripeCheckoutShippingChangeResultType.REJECT });
-            });
-
             it('rejects the shipping address when there are no shipping options', async () => {
                 jest.spyOn(paymentIntegrationService.getState(), 'getConsignments').mockReturnValue(
                     [{ availableShippingOptions: [] }] as any,
@@ -1680,23 +1665,40 @@ describe('StripeLinkV2CustomerStrategy', () => {
                 expect(result).toEqual({ type: StripeCheckoutShippingChangeResultType.REJECT });
             });
 
-            it('matches the selected rate to a BC option by display name and accepts', async () => {
-                const runServerUpdate = jest.fn(async (update: () => Promise<unknown>) => {
-                    await update();
+            it('matches the selected rate to a BC option by display name and accepts without a server update', async () => {
+                jest.useFakeTimers();
 
-                    return { type: StripeLoadActionsResultType.SUCCESS };
-                });
+                const runServerUpdate = jest.fn();
 
                 const result = await emit(StripeElementEvent.SHIPPING_RATE_CHANGE, {
-                    rate: { id: 'stripe-rate', amount: '500', displayName: 'Standard' },
+                    rate: { id: 'stripe-rate', amount: 500, displayName: 'Standard' },
                     runServerUpdate,
                 });
 
                 expect(paymentIntegrationService.selectShippingOption).toHaveBeenCalledWith(
                     'opt-1',
                 );
-                expect(runServerUpdate).toHaveBeenCalled();
+                expect(runServerUpdate).not.toHaveBeenCalled();
                 expect(result).toEqual({ type: StripeCheckoutShippingChangeResultType.ACCEPT });
+
+                jest.useRealTimers();
+            });
+
+            it('applies the clicked rate to the session after the handler resolves', async () => {
+                jest.useFakeTimers();
+
+                await emit(StripeElementEvent.SHIPPING_RATE_CHANGE, {
+                    rate: { id: 'stripe-rate', amount: 500, displayName: 'Standard' },
+                    runServerUpdate: jest.fn(),
+                });
+
+                expect(stripeActions.updateShippingOption).not.toHaveBeenCalled();
+
+                jest.runAllTimers();
+                jest.useRealTimers();
+                await new Promise((resolve) => process.nextTick(resolve));
+
+                expect(stripeActions.updateShippingOption).toHaveBeenCalledWith('stripe-rate');
             });
 
             it('rejects the rate change when no BC option matches the display name', async () => {

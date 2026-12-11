@@ -1,4 +1,4 @@
-import { round } from 'lodash';
+import { noop, round } from 'lodash';
 
 import {
     AmountTransformer,
@@ -354,7 +354,6 @@ export default class StripeLinkV2ButtonStrategy implements CheckoutButtonStrateg
 
     private async _onCheckoutSessionShippingRateChange({
         rate,
-        runServerUpdate,
     }: StripeCheckoutShippingRateChangeEvent): Promise<StripeCheckoutShippingChangeResult> {
         try {
             const shippingOptionId = this._getShippingOptionIdByRate(rate);
@@ -365,7 +364,13 @@ export default class StripeLinkV2ButtonStrategy implements CheckoutButtonStrateg
 
             await this._handleShippingOptionChange(shippingOptionId);
 
-            return await this._syncCheckoutSessionShippingChange(runServerUpdate);
+            setTimeout(() => {
+                void this._getStripeCheckoutActionsOrThrow()
+                    .then(async (actions) => actions.updateShippingOption(rate.id))
+                    .catch(noop);
+            }, 0);
+
+            return { type: StripeCheckoutShippingChangeResultType.ACCEPT };
         } catch {
             return { type: StripeCheckoutShippingChangeResultType.REJECT };
         }
@@ -375,6 +380,7 @@ export default class StripeLinkV2ButtonStrategy implements CheckoutButtonStrateg
         runServerUpdate: StripeCheckoutShippingRateChangeEvent['runServerUpdate'],
     ): Promise<StripeCheckoutShippingChangeResult> {
         const result = await runServerUpdate(() => this._loadCheckoutSessionPaymentMethod());
+
         const { type, error } = result || {};
 
         return error || type === StripeLoadActionsResultType.ERROR
