@@ -1,4 +1,4 @@
-import { round } from 'lodash';
+import { noop, round } from 'lodash';
 
 import {
     AmountTransformer,
@@ -61,6 +61,7 @@ export default class StripeLinkV2ButtonStrategy implements CheckoutButtonStrateg
     private _stripeCheckout?: StripeCheckoutInstance;
     private _gatewayId?: string;
     private _cachedMethodId?: string;
+    private _pendingShippingRateUpdate: Promise<unknown> = Promise.resolve();
     private _linkV2Element?: StripeElement;
     private _amountTransformer?: AmountTransformer;
     private _onComplete?: (orderId?: number) => Promise<never>;
@@ -117,6 +118,7 @@ export default class StripeLinkV2ButtonStrategy implements CheckoutButtonStrateg
         const { captureMethod } = initializationData;
 
         this._stripeCheckout = undefined;
+        this._pendingShippingRateUpdate = Promise.resolve();
         this._gatewayId = gatewayId;
         this._captureMethod = captureMethod;
         this._stripeClient = await this.scriptLoader.getStripeClient(
@@ -159,6 +161,7 @@ export default class StripeLinkV2ButtonStrategy implements CheckoutButtonStrateg
 
     deinitialize() {
         this._stripeCheckout = undefined;
+        this._pendingShippingRateUpdate = Promise.resolve();
 
         return Promise.resolve();
     }
@@ -336,6 +339,8 @@ export default class StripeLinkV2ButtonStrategy implements CheckoutButtonStrateg
         runServerUpdate,
     }: StripeCheckoutShippingAddressChangeEvent): Promise<StripeCheckoutShippingChangeResult> {
         try {
+            await this._pendingShippingRateUpdate;
+
             await this.paymentIntegrationService.updateShippingAddress(
                 this._mapPartialShippingAddress(address),
             );
@@ -354,7 +359,6 @@ export default class StripeLinkV2ButtonStrategy implements CheckoutButtonStrateg
 
     private async _onCheckoutSessionShippingRateChange({
         rate,
-        runServerUpdate,
     }: StripeCheckoutShippingRateChangeEvent): Promise<StripeCheckoutShippingChangeResult> {
         try {
             const shippingOptionId = this._getShippingOptionIdByRate(rate);
@@ -365,16 +369,42 @@ export default class StripeLinkV2ButtonStrategy implements CheckoutButtonStrateg
 
             await this._handleShippingOptionChange(shippingOptionId);
 
-            return await this._syncCheckoutSessionShippingChange(runServerUpdate);
+            this._scheduleShippingRateUpdate(rate.displayName);
+
+            return { type: StripeCheckoutShippingChangeResultType.ACCEPT };
         } catch {
             return { type: StripeCheckoutShippingChangeResultType.REJECT };
         }
+    }
+
+    private _scheduleShippingRateUpdate(displayName: string): void {
+        const stripeCheckout = this._stripeCheckout;
+
+        this._pendingShippingRateUpdate = this._pendingShippingRateUpdate
+            .then(async () => new Promise((resolve) => setTimeout(resolve, 0)))
+            .then(async () => {
+                if (!stripeCheckout || stripeCheckout !== this._stripeCheckout) {
+                    return;
+                }
+
+                const actions = await this._getStripeCheckoutActionsOrThrow();
+                const { shippingOptions } = await actions.getSession();
+                const shippingRate = shippingOptions?.find(
+                    ({ displayName: name }) => name === displayName,
+                );
+
+                if (shippingRate) {
+                    await actions.updateShippingOption(shippingRate.id);
+                }
+            })
+            .catch(noop);
     }
 
     private async _syncCheckoutSessionShippingChange(
         runServerUpdate: StripeCheckoutShippingRateChangeEvent['runServerUpdate'],
     ): Promise<StripeCheckoutShippingChangeResult> {
         const result = await runServerUpdate(() => this._loadCheckoutSessionPaymentMethod());
+
         const { type, error } = result || {};
 
         return error || type === StripeLoadActionsResultType.ERROR
@@ -435,6 +465,8 @@ export default class StripeLinkV2ButtonStrategy implements CheckoutButtonStrateg
     }
 
     private async _onCheckoutSessionConfirm(event: StripeEventType, methodId: string) {
+        await this._pendingShippingRateUpdate;
+
         if (
             !('billingDetails' in event) ||
             (this._shouldRequireShippingAddress() && !('shippingAddress' in event))
