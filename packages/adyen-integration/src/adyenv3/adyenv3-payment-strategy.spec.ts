@@ -444,7 +444,7 @@ describe('AdyenV3PaymentStrategy', () => {
                 });
             });
 
-            it('does not hide shopper input fields for non-Oney payment methods', async () => {
+            it('does not hide shopper input fields for payment methods other than Oney and Atome', async () => {
                 jest.spyOn(
                     paymentIntegrationService.getState(),
                     'getPaymentMethodOrThrow',
@@ -470,6 +470,26 @@ describe('AdyenV3PaymentStrategy', () => {
 
                 expect(adyenCheckout.create).toHaveBeenCalledWith(
                     'facilypay_3x',
+                    expect.objectContaining({
+                        visibility: {
+                            personalDetails: 'hidden',
+                            billingAddress: 'hidden',
+                            deliveryAddress: 'hidden',
+                        },
+                    }),
+                );
+            });
+
+            it('hides shopper input fields for Atome', async () => {
+                jest.spyOn(
+                    paymentIntegrationService.getState(),
+                    'getPaymentMethodOrThrow',
+                ).mockReturnValue(getAdyenV3('atome'));
+
+                await strategy.initialize(options);
+
+                expect(adyenCheckout.create).toHaveBeenCalledWith(
+                    'atome',
                     expect.objectContaining({
                         visibility: {
                             personalDetails: 'hidden',

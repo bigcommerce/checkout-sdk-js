@@ -554,7 +554,7 @@ export default class Adyenv3PaymentStrategy implements PaymentStrategy {
         const { prefillCardHolderName, installmentOptions } = paymentMethod.initializationData;
 
         const paymentComponent = this._createComponent(adyenClient, paymentMethod.method, {
-            ...(this._isOneyPaymentMethod(paymentMethod.method)
+            ...(this._shouldHideShopperInputFields(paymentMethod.method)
                 ? {
                       visibility: {
                           personalDetails: 'hidden',
@@ -600,8 +600,10 @@ export default class Adyenv3PaymentStrategy implements PaymentStrategy {
         return paymentComponent;
     }
 
-    private _isOneyPaymentMethod(method: string): boolean {
-        return method.startsWith('facilypay');
+    // Oney and Atome take the shopper's name, phone number and addresses from the checkout,
+    // so Adyen's own inputs for them are hidden.
+    private _shouldHideShopperInputFields(method: string): boolean {
+        return method.startsWith('facilypay') || method === 'atome';
     }
 
     private _isKlarnaPaymentMethod(method: string): boolean {
