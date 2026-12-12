@@ -120,6 +120,19 @@ describe('CheckoutButtonStrategyActionCreator', () => {
         expect(strategy.initialize).toHaveBeenCalledWith(options);
     });
 
+    it('does not affect a strategy that does not support onReady', async () => {
+        const onReady = jest.fn();
+
+        jest.spyOn(strategy, 'initialize');
+
+        await from(strategyActionCreator.initialize({ ...options, onReady })(store))
+            .pipe(toArray())
+            .toPromise();
+
+        expect(strategy.initialize).toHaveBeenCalledWith({ ...options, onReady });
+        expect(onReady).not.toHaveBeenCalled();
+    });
+
     it('does not initialize if strategy is already initialized', async () => {
         store = createCheckoutStore(
             merge(getCheckoutStoreState(), {
