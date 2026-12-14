@@ -46,6 +46,7 @@ import {
     StripeResult,
     StripeScriptLoader,
     StripeStringConstants,
+    getStripeShippingRateDisplayName,
 } from '@bigcommerce/checkout-sdk/stripe-utils';
 import { LoadingIndicator } from '@bigcommerce/checkout-sdk/ui';
 
@@ -432,7 +433,7 @@ export default class StripeLinkV2CustomerStrategy implements CustomerStrategy {
             this.paymentIntegrationService.getState().getConsignments()?.[0] || {};
 
         return availableShippingOptions.find(
-            ({ description }) => description.trim() === displayName,
+            ({ description }) => getStripeShippingRateDisplayName(description) === displayName,
         )?.id;
     }
 
@@ -896,7 +897,7 @@ export default class StripeLinkV2CustomerStrategy implements CustomerStrategy {
     private _getStripeShippingOption({ id, cost, description }: ShippingOption) {
         return {
             id,
-            displayName: description,
+            displayName: getStripeShippingRateDisplayName(description),
             amount: this._toCents(cost),
         };
     }

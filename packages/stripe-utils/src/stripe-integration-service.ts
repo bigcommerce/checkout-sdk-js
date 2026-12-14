@@ -12,6 +12,7 @@ import {
     PaymentMethodFailedError,
 } from '@bigcommerce/checkout-sdk/payment-integration-api';
 
+import getStripeShippingRateDisplayName from './get-stripe-shipping-rate-display-name';
 import { isStripeError } from './is-stripe-error';
 import {
     AddressOptions,
@@ -300,8 +301,12 @@ export default class StripeIntegrationService {
 
         const { shippingOptions } = await stripeActions.getSession();
 
+        const shippingOptionName = getStripeShippingRateDisplayName(
+            selectedShippingOption.description,
+        );
+
         const shippingRate = shippingOptions?.find(
-            ({ displayName }) => displayName === selectedShippingOption.description.trim(),
+            ({ displayName }) => displayName === shippingOptionName,
         );
 
         if (!shippingRate) {

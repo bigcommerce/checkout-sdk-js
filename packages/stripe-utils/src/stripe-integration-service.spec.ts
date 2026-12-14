@@ -811,6 +811,27 @@ describe('StripeIntegrationService', () => {
             expect(actions.updateShippingOption).toHaveBeenCalledWith('rate-2');
         });
 
+        it('matches the rate when the description exceeds 100 characters', async () => {
+            const longDescription = 'A'.repeat(120);
+
+            jest.spyOn(paymentIntegrationService.getState(), 'getConsignments').mockReturnValue([
+                { selectedShippingOption: { id: 'opt-3', description: longDescription } } as any,
+            ]);
+
+            const actions = getActions({
+                getSession: jest.fn().mockResolvedValue({
+                    shippingOptions: [
+                        { id: 'rate-1', amount: 500, displayName: 'Standard' },
+                        { id: 'rate-long', amount: 700, displayName: `${'A'.repeat(97)}...` },
+                    ],
+                }),
+            });
+
+            await stripeIntegrationService.selectCheckoutSessionShippingOption(actions);
+
+            expect(actions.updateShippingOption).toHaveBeenCalledWith('rate-long');
+        });
+
         it('skips the update when the cart does not require shipping', async () => {
             jest.spyOn(paymentIntegrationService.getState(), 'getCartOrThrow').mockReturnValueOnce({
                 ...getCart(),
