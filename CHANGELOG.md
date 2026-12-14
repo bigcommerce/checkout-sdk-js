@@ -2,6 +2,13 @@
 
 All notable changes to this project will be documented in this file. See [standard-version](https://github.com/conventional-changelog/standard-version) for commit guidelines.
 
+## [1.1009.0](https://github.com/bigcommerce/checkout-sdk-js/compare/v1.1008.2...v1.1009.0) (2026-12-14)
+
+
+### Features
+
+* **payment:** PAYPAL-5439 handle ApplePay merchant auth error ([#3492](https://github.com/bigcommerce/checkout-sdk-js/issues/3492)) ([e657d4b](https://github.com/bigcommerce/checkout-sdk-js/commit/e657d4b06e651e9874475ea0e1b23351e75b0343))
+
 ### [1.1008.2](https://github.com/bigcommerce/checkout-sdk-js/compare/v1.1008.1...v1.1008.2) (2026-12-14)
 
 
