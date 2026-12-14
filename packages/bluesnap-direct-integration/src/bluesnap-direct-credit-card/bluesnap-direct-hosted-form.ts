@@ -351,7 +351,9 @@ export default class BlueSnapDirectHostedForm {
             cardCodeVerification && document.getElementById(cardCodeVerification.containerId);
 
         if (!cardNumberContainer && !cardCodeContainer) {
-            return;
+            throw new InvalidArgumentError(
+                'Unable to create hosted payment fields to invalid HTML container elements.',
+            );
         }
 
         if (cardNumberContainer) {

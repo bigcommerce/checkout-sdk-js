@@ -341,6 +341,19 @@ describe('BlueSnapDirectHostedForm', () => {
                 await expect(attach()).rejects.toThrow(InvalidArgumentError);
             });
 
+            test('stored card containers are not in the DOM', async () => {
+                document.body.removeChild(fieldset);
+
+                hostedForm.initialize(blueSnapDirectSdkMock, storedCCOptionsMock.form.fields);
+
+                await expect(hostedForm.attach('pfToken', storedCCOptionsMock)).rejects.toThrow(
+                    InvalidArgumentError,
+                );
+                expect(blueSnapDirectSdkMock.hostedPaymentFieldsCreate).not.toHaveBeenCalled();
+
+                document.body.appendChild(fieldset);
+            });
+
             test('invalid containers are provided', async () => {
                 const attach = () => {
                     Object.values(ccOptionsMock.form.fields).forEach((field) => {
