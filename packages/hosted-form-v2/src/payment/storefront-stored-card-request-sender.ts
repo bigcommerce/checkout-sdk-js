@@ -60,6 +60,35 @@ export default class StorefrontStoredCardRequestSender {
             }),
         };
 
-        await this._requestSender.post<void>(url, options);
+        try {
+            await this._requestSender.post<void>(url, options);
+        } catch (error) {
+            throw this._parseErrorResponseBody(error);
+        }
+    }
+
+    /**
+     * The request sender only parses JSON responses with an `application/json`
+     * or `application/<word>+json` content type. The stored instruments endpoint
+     * responds with `application/vnd.bc.v1+json`, so error bodies are left as raw
+     * strings. Parse them here so callers can read fields such as
+     * `additional_action_required`.
+     */
+    private _parseErrorResponseBody(error: unknown): unknown {
+        if (!error || typeof error !== 'object' || !('body' in error)) {
+            return error;
+        }
+
+        const { body } = error;
+
+        if (typeof body !== 'string') {
+            return error;
+        }
+
+        try {
+            return { ...error, body: JSON.parse(body) };
+        } catch {
+            return error;
+        }
     }
 }

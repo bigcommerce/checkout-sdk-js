@@ -81,5 +81,58 @@ describe('StorefrontStoredCardRequestSender', () => {
                 },
             );
         });
+
+        describe('when the request fails', () => {
+            const additionalActionRequired = {
+                type: 'recaptcha_v2_verification',
+                data: { key: 'site-key' },
+            };
+
+            it('parses a raw JSON string error body', async () => {
+                jest.spyOn(requestSender, 'post').mockRejectedValue({
+                    status: 422,
+                    body: JSON.stringify({
+                        code: 30060,
+                        additional_action_required: additionalActionRequired,
+                    }),
+                });
+
+                await expect(
+                    storefrontStoredCardRequestSender.submitPaymentInstrument(
+                        StoredCardHostedFormDataMock,
+                        StoredCardHostedFormInstrumentFormMock,
+                    ),
+                ).rejects.toEqual({
+                    status: 422,
+                    body: { code: 30060, additional_action_required: additionalActionRequired },
+                });
+            });
+
+            it('rethrows an already parsed error body unchanged', async () => {
+                const error = { status: 422, body: { code: 30060 } };
+
+                jest.spyOn(requestSender, 'post').mockRejectedValue(error);
+
+                await expect(
+                    storefrontStoredCardRequestSender.submitPaymentInstrument(
+                        StoredCardHostedFormDataMock,
+                        StoredCardHostedFormInstrumentFormMock,
+                    ),
+                ).rejects.toBe(error);
+            });
+
+            it('rethrows the error unchanged when the body is not valid JSON', async () => {
+                const error = { status: 502, body: '<html>Bad Gateway</html>' };
+
+                jest.spyOn(requestSender, 'post').mockRejectedValue(error);
+
+                await expect(
+                    storefrontStoredCardRequestSender.submitPaymentInstrument(
+                        StoredCardHostedFormDataMock,
+                        StoredCardHostedFormInstrumentFormMock,
+                    ),
+                ).rejects.toBe(error);
+            });
+        });
     });
 });
