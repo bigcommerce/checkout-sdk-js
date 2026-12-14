@@ -438,5 +438,13 @@ declare class StorefrontStoredCardRequestSender {
     private _requestSender;
     constructor(_requestSender: RequestSender);
     submitPaymentInstrument(requestInitializationData: StoredCardHostedFormData, storeInstrumentFormData: StoredCardHostedFormInstrumentForm, humanVerificationToken?: string): Promise<void>;
+    /**
+     * The request sender only parses JSON responses with an `application/json`
+     * or `application/<word>+json` content type. The stored instruments endpoint
+     * responds with `application/vnd.bc.v1+json`, so error bodies are left as raw
+     * strings. Parse them here so callers can read fields such as
+     * `additional_action_required`.
+     */
+    private _parseErrorResponseBody;
 }
 

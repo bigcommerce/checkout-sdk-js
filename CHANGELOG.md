@@ -2,6 +2,13 @@
 
 All notable changes to this project will be documented in this file. See [standard-version](https://github.com/conventional-changelog/standard-version) for commit guidelines.
 
+### [1.1008.2](https://github.com/bigcommerce/checkout-sdk-js/compare/v1.1008.1...v1.1008.2) (2026-12-14)
+
+
+### Bug Fixes
+
+* **payment:** PAYMENTS-12316 Parse JSON error body from stored instruments request ([b3443c2](https://github.com/bigcommerce/checkout-sdk-js/commit/b3443c246e2cf7c082bf5ab09af58f3013b2131f))
+
 ### [1.1008.1](https://github.com/bigcommerce/checkout-sdk-js/compare/v1.1008.0...v1.1008.1) (2026-12-11)
 
 
