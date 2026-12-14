@@ -17,6 +17,7 @@ import {
     ShippingOption,
 } from '@bigcommerce/checkout-sdk/payment-integration-api';
 import {
+    getStripeShippingRateDisplayName,
     isStripePaymentMethodLike,
     StripeAdditionalActionRequired,
     StripeCheckoutExpressCheckoutElement,
@@ -420,7 +421,7 @@ export default class StripeLinkV2ButtonStrategy implements CheckoutButtonStrateg
 
         // INFO: Stripe generates its own rate ids for Checkout Session rates, so the rate is matched by display name
         return availableShippingOptions.find(
-            ({ description }) => description.trim() === displayName,
+            ({ description }) => getStripeShippingRateDisplayName(description) === displayName,
         )?.id;
     }
 
@@ -887,7 +888,7 @@ export default class StripeLinkV2ButtonStrategy implements CheckoutButtonStrateg
     private _getStripeShippingOption({ id, cost, description }: ShippingOption) {
         return {
             id,
-            displayName: description,
+            displayName: getStripeShippingRateDisplayName(description),
             amount: this._toCents(cost),
         };
     }

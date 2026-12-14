@@ -71,3 +71,5 @@ export { isStripePaymentEvent } from './is-stripe-payment-event';
 export { isStripePaymentMethodLike } from './is-stripe-payment-method-like';
 export { getStripeIntegrationServiceMock } from './stripe-integration-service.mock';
 export { STRIPE_UPE_CLIENT_API_VERSION, STRIPE_UPE_CLIENT_BETAS } from './stripe-upe';
+
+export { default as getStripeShippingRateDisplayName } from './get-stripe-shipping-rate-display-name';
