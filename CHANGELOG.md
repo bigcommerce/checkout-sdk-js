@@ -2,6 +2,13 @@
 
 All notable changes to this project will be documented in this file. See [standard-version](https://github.com/conventional-changelog/standard-version) for commit guidelines.
 
+### [1.1010.1](https://github.com/bigcommerce/checkout-sdk-js/compare/v1.1010.0...v1.1010.1) (2026-12-14)
+
+
+### Bug Fixes
+
+* **payment:** STRIPE-2123 [FE] Handle shipping option names with 100+ characters ([#3524](https://github.com/bigcommerce/checkout-sdk-js/issues/3524)) ([84cf540](https://github.com/bigcommerce/checkout-sdk-js/commit/84cf5408a89ab4bf69468db1cb3b1172c140f659))
+
 ## [1.1010.0](https://github.com/bigcommerce/checkout-sdk-js/compare/v1.1009.0...v1.1010.0) (2026-12-14)
 
 
