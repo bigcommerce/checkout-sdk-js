@@ -118,7 +118,7 @@ export default class StripeLinkV2CustomerStrategy implements CustomerStrategy {
         }
 
         const { initializationData, id: methodId, clientToken } = paymentMethod;
-        const { captureMethod } = initializationData;
+        const { captureMethod, onBehalfOf } = initializationData;
 
         this._stripeCheckout = undefined;
         this._pendingShippingRateUpdate = Promise.resolve();
@@ -144,7 +144,12 @@ export default class StripeLinkV2CustomerStrategy implements CustomerStrategy {
                   initializationData,
                   buttonHeight,
               )
-            : await this._mountExpressCheckoutElement(container, this._stripeClient, buttonHeight);
+            : await this._mountExpressCheckoutElement(
+                  container,
+                  this._stripeClient,
+                  buttonHeight,
+                  onBehalfOf,
+              );
 
         if (!linkV2Element) {
             return;
@@ -176,6 +181,7 @@ export default class StripeLinkV2CustomerStrategy implements CustomerStrategy {
         container: string,
         stripeExpressCheckoutClient: StripeClient,
         buttonHeight = 40,
+        onBehalfOf?: string,
     ) {
         const shouldRequireShippingAddress = this._shouldRequireShippingAddress();
         const expressCheckoutOptions: StripeElementsCreateOptions = {
@@ -201,6 +207,7 @@ export default class StripeLinkV2CustomerStrategy implements CustomerStrategy {
             amount: this._toCents(cartAmount),
             currency: this._getCurrency(),
             ...(this._captureMethod ? { captureMethod: this._captureMethod } : {}),
+            ...(onBehalfOf ? { onBehalfOf } : {}),
         };
 
         const stripeElements = stripeExpressCheckoutClient.elements(elementsOptions);
