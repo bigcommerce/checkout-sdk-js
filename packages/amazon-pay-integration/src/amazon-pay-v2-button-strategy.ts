@@ -36,7 +36,7 @@ export default class AmazonPayV2ButtonStrategy implements CheckoutButtonStrategy
     async initialize(
         options: CheckoutButtonInitializeOptions & WithAmazonPayV2ButtonInitializeOptions,
     ): Promise<void> {
-        const { methodId, containerId, amazonpay } = options;
+        const { methodId, containerId, amazonpay, onReady } = options;
         const { buttonColor } = amazonpay || {};
 
         if (!methodId || !containerId) {
@@ -67,7 +67,7 @@ export default class AmazonPayV2ButtonStrategy implements CheckoutButtonStrategy
             this.amazonPayV2PaymentProcessor.updateBuyNowFlowFlag(true);
         }
 
-        this.amazonPayV2PaymentProcessor.renderAmazonPayButton({
+        const renderedButton = this.amazonPayV2PaymentProcessor.renderAmazonPayButton({
             checkoutState: this.paymentIntegrationService.getState(),
             containerId,
             methodId,
@@ -80,6 +80,10 @@ export default class AmazonPayV2ButtonStrategy implements CheckoutButtonStrategy
             this.amazonPayV2PaymentProcessor.prepareCheckoutWithCreationRequestConfig(
                 this._getCheckoutCreationRequestConfig.bind(this),
             );
+        }
+
+        if (renderedButton) {
+            onReady?.();
         }
     }
 
