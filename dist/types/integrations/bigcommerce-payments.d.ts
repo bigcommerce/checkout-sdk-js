@@ -1052,13 +1052,37 @@ declare enum BigCommercePaymentsIntent {
     CAPTURE = "capture"
 }
 
+/**
+ * A set of options that are required to initialize the BigCommercePayments Invoices payment
+ * method.
+ *
+ * ```js
+ * service.initializePayment({
+ *     methodId: 'bigcommerce_payments_invoices',
+ *     bigcommerce_payments_invoices: {
+ *         getPoNumber: () => document.getElementById('po-number').value,
+ *     },
+ * });
+ * ```
+ */
+declare interface BigCommercePaymentsInvoicesPaymentInitializeOptions {
+    /**
+     * A callback that returns the purchase order number the shopper entered, if any.
+     * It is read when the order is submitted. The value is sent to PayPal as the invoice
+     * reference number. It is optional and limited to 120 characters.
+     */
+    getPoNumber?: () => string | undefined;
+}
+
 declare class BigCommercePaymentsInvoicesPaymentStrategy implements PaymentStrategy {
     private paymentIntegrationService;
+    private getPoNumber?;
     constructor(paymentIntegrationService: PaymentIntegrationService);
-    initialize(): Promise<void>;
+    initialize(options?: PaymentInitializeOptions & WithBigCommercePaymentsInvoicesPaymentInitializeOptions): Promise<void>;
     execute(payload: OrderRequestBody, options?: PaymentRequestOptions): Promise<void>;
     finalize(): Promise<void>;
     deinitialize(): Promise<void>;
+    private getValidPoNumber;
 }
 
 /**
@@ -2152,6 +2176,10 @@ declare interface WithBigCommercePaymentsFastlaneCustomerInitializeOptions {
 
 declare interface WithBigCommercePaymentsFastlanePaymentInitializeOptions {
     bigcommerce_payments_fastlane?: BigCommercePaymentsFastlanePaymentInitializeOptions;
+}
+
+declare interface WithBigCommercePaymentsInvoicesPaymentInitializeOptions {
+    bigcommerce_payments_invoices?: BigCommercePaymentsInvoicesPaymentInitializeOptions;
 }
 
 declare interface WithBigCommercePaymentsPayLaterButtonInitializeOptions {
