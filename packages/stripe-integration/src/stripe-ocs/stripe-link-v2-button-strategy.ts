@@ -17,6 +17,7 @@ import {
     ShippingOption,
 } from '@bigcommerce/checkout-sdk/payment-integration-api';
 import {
+    getStripeShippingRateDisplayName,
     isStripePaymentMethodLike,
     StripeAdditionalActionRequired,
     StripeCheckoutExpressCheckoutElement,
@@ -45,7 +46,6 @@ import {
     StripeResult,
     StripeScriptLoader,
     StripeStringConstants,
-    getStripeShippingRateDisplayName,
 } from '@bigcommerce/checkout-sdk/stripe-utils';
 import { LoadingIndicator } from '@bigcommerce/checkout-sdk/ui';
 
