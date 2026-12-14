@@ -10,12 +10,14 @@ import {
     PaymentStrategy,
 } from '@bigcommerce/checkout-sdk/payment-integration-api';
 
-import { WithBigCommercePaymentsInvoicesPaymentInitializeOptions } from './bigcommerce-payments-invoices-payment-initialize-options';
+import BigCommercePaymentsInvoicesPaymentInitializeOptions, {
+    WithBigCommercePaymentsInvoicesPaymentInitializeOptions,
+} from './bigcommerce-payments-invoices-payment-initialize-options';
 
 export const PO_NUMBER_MAX_LENGTH = 120;
 
 export default class BigCommercePaymentsInvoicesPaymentStrategy implements PaymentStrategy {
-    private getPoNumber?: () => string | undefined;
+    private getPoNumber?: BigCommercePaymentsInvoicesPaymentInitializeOptions['getPoNumber'];
 
     constructor(private paymentIntegrationService: PaymentIntegrationService) {}
 
@@ -69,6 +71,6 @@ export default class BigCommercePaymentsInvoicesPaymentStrategy implements Payme
             );
         }
 
-        return poNumber || undefined;
+        return poNumber;
     }
 }

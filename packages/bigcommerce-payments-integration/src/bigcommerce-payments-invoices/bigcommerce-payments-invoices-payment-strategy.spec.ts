@@ -10,6 +10,7 @@ import {
     PaymentIntegrationServiceMock,
 } from '@bigcommerce/checkout-sdk/payment-integrations-test-utils';
 
+import BigCommercePaymentsInvoicesPaymentInitializeOptions from './bigcommerce-payments-invoices-payment-initialize-options';
 import BigCommercePaymentsInvoicesPaymentStrategy, {
     PO_NUMBER_MAX_LENGTH,
 } from './bigcommerce-payments-invoices-payment-strategy';
@@ -25,7 +26,9 @@ describe('BigCommercePaymentsInvoicesPaymentStrategy', () => {
         payment: { methodId: defaultMethodId },
     });
 
-    const initializeWithPoNumber = (getPoNumber?: () => string | undefined) =>
+    const initializeWithPoNumber = (
+        getPoNumber?: BigCommercePaymentsInvoicesPaymentInitializeOptions['getPoNumber'],
+    ) =>
         strategy.initialize({
             methodId: defaultMethodId,
             bigcommerce_payments_invoices: { getPoNumber },
