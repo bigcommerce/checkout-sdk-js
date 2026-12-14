@@ -5,12 +5,20 @@
  * ```js
  * service.initializePayment({
  *     methodId: 'bigcommerce_payments_invoices',
- *     bigcommerce_payments_invoices: {},
+ *     bigcommerce_payments_invoices: {
+ *         getPoNumber: () => document.getElementById('po-number').value,
+ *     },
  * });
  * ```
  */
-// eslint-disable-next-line @typescript-eslint/no-empty-object-type
-export default interface BigCommercePaymentsInvoicesPaymentInitializeOptions {}
+export default interface BigCommercePaymentsInvoicesPaymentInitializeOptions {
+    /**
+     * A callback that returns the purchase order number the shopper entered, if any.
+     * It is read when the order is submitted. The value is sent to PayPal as the invoice
+     * reference number. It is optional and limited to 120 characters.
+     */
+    getPoNumber?: () => string | undefined;
+}
 
 export interface WithBigCommercePaymentsInvoicesPaymentInitializeOptions {
     bigcommerce_payments_invoices?: BigCommercePaymentsInvoicesPaymentInitializeOptions;
