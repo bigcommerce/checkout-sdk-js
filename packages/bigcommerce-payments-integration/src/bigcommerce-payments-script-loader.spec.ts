@@ -76,6 +76,24 @@ describe('BigCommercePaymentsScriptLoader', () => {
         );
     });
 
+    it('loads PayPalSDK in the store language', async () => {
+        await paypalLoader.getPayPalSDK(paymentMethod, 'USD', true, false, undefined, 'fr-CA');
+
+        expect(loader.loadScript).toHaveBeenCalledWith(
+            expect.stringContaining('locale=fr_CA'),
+            expect.any(Object),
+        );
+    });
+
+    it('does not pass a store language PayPal does not support', async () => {
+        await paypalLoader.getPayPalSDK(paymentMethod, 'USD', true, false, undefined, 'xx-YY');
+
+        expect(loader.loadScript).toHaveBeenCalledWith(
+            expect.not.stringContaining('locale='),
+            expect.any(Object),
+        );
+    });
+
     describe('when the shopper switches currency', () => {
         it('loads the SDK again in the new currency', async () => {
             const usdSdk = getPayPalSDKMock();
@@ -157,6 +175,34 @@ describe('BigCommercePaymentsScriptLoader', () => {
             // The USD SDK isn't tagged as CHF: a USD load still reuses it without loading again
             await expect(paypalLoader.getPayPalSDK(paymentMethod, 'USD')).resolves.toBe(usdSdk);
             expect(loader.loadScript).toHaveBeenCalledTimes(2);
+        });
+
+        it('loads the SDK again when another loader created it, as its currency is unknown', async () => {
+            const otherLoaderSdk = getPayPalSDKMock();
+
+            (window as BigCommercePaymentsHostWindow).bigCommercePaymentsPayPalSDK = otherLoaderSdk;
+
+            // Loaded SDKs are cached across tests by URL: use a currency no other test loads
+            expect(await paypalLoader.getPayPalSDK(paymentMethod, 'NOK')).toBe(paypalSdk);
+            expect(loader.loadScript).toHaveBeenCalledTimes(1);
+        });
+
+        it('keeps an SDK of unknown currency when its URL was loaded before, without throwing', async () => {
+            const otherLoaderSdk = getPayPalSDKMock();
+
+            (window as BigCommercePaymentsHostWindow).bigCommercePaymentsPayPalSDK = otherLoaderSdk;
+
+            // The script loader doesn't run a URL it loaded before
+            jest.spyOn(loader, 'loadScript').mockResolvedValue(undefined);
+
+            await expect(paypalLoader.getPayPalSDK(paymentMethod, 'SEK')).resolves.toBe(
+                otherLoaderSdk,
+            );
+            // Now known to be SEK: not loaded again
+            await expect(paypalLoader.getPayPalSDK(paymentMethod, 'SEK')).resolves.toBe(
+                otherLoaderSdk,
+            );
+            expect(loader.loadScript).toHaveBeenCalledTimes(1);
         });
 
         it('keeps the loaded SDK for the same currency', async () => {

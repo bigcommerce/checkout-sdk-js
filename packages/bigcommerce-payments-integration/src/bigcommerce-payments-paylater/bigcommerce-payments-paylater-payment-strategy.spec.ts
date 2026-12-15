@@ -24,7 +24,11 @@ import {
 } from '@bigcommerce/checkout-sdk/paypal-utils';
 import { LoadingIndicator } from '@bigcommerce/checkout-sdk/ui';
 
-import { getBigCommercePaymentsPaymentMethod } from '../mocks';
+import BigCommercePaymentsIntegrationService from '../bigcommerce-payments-integration-service';
+import {
+    getBigCommercePaymentsIntegrationServiceMock,
+    getBigCommercePaymentsPaymentMethod,
+} from '../mocks';
 
 import BigCommercePaymentsPayLaterPaymentInitializeOptions from './bigcommerce-payments-paylater-payment-initialize-options';
 import BigCommercePaymentsPayLaterPaymentStrategy from './bigcommerce-payments-paylater-payment-strategy';
@@ -35,6 +39,7 @@ describe('BigCommercePaymentsPayLaterPaymentStrategy', () => {
     let paymentIntegrationService: PaymentIntegrationService;
     let paymentMethod: PaymentMethod;
     let paypalIntegrationService: PayPalIntegrationService;
+    let bigCommercePaymentsIntegrationService: BigCommercePaymentsIntegrationService;
     let paypalSdk: PayPalSDK;
     let strategy: BigCommercePaymentsPayLaterPaymentStrategy;
     let paypalSdkScriptLoader: PayPalSdkScriptLoader;
@@ -72,6 +77,7 @@ describe('BigCommercePaymentsPayLaterPaymentStrategy', () => {
 
         loadingIndicator = new LoadingIndicator();
         paypalIntegrationService = getPayPalIntegrationServiceMock();
+        bigCommercePaymentsIntegrationService = getBigCommercePaymentsIntegrationServiceMock();
         paymentIntegrationService = new PaymentIntegrationServiceMock();
         paypalSdkScriptLoader = createPayPalSdkScriptLoader();
 
@@ -80,14 +86,19 @@ describe('BigCommercePaymentsPayLaterPaymentStrategy', () => {
             paypalIntegrationService,
             loadingIndicator,
             paypalSdkScriptLoader,
+            bigCommercePaymentsIntegrationService,
         );
 
         jest.spyOn(paymentIntegrationService.getState(), 'getPaymentMethodOrThrow').mockReturnValue(
             paymentMethod,
         );
 
-        jest.spyOn(paypalIntegrationService, 'loadPayPalSdk').mockResolvedValue(paypalSdk);
-        jest.spyOn(paypalIntegrationService, 'getPayPalSdkOrThrow').mockReturnValue(paypalSdk);
+        jest.spyOn(bigCommercePaymentsIntegrationService, 'loadPayPalSdk').mockResolvedValue(
+            paypalSdk,
+        );
+        jest.spyOn(bigCommercePaymentsIntegrationService, 'getPayPalSdkOrThrow').mockReturnValue(
+            paypalSdk,
+        );
         jest.spyOn(paypalIntegrationService, 'createOrder').mockResolvedValue('');
         jest.spyOn(paypalIntegrationService, 'submitPayment').mockResolvedValue();
 
@@ -184,13 +195,29 @@ describe('BigCommercePaymentsPayLaterPaymentStrategy', () => {
 
             await strategy.initialize(initializationOptions);
 
+            expect(bigCommercePaymentsIntegrationService.loadPayPalSdk).not.toHaveBeenCalled();
+        });
+
+        it('loads paypal sdk in the shopper currency through BigCommercePaymentsIntegrationService', async () => {
+            jest.spyOn(paypalIntegrationService, 'loadPayPalSdk');
+            jest.spyOn(paypalIntegrationService, 'getPayPalSdkOrThrow');
+
+            await strategy.initialize(initializationOptions);
+
+            expect(bigCommercePaymentsIntegrationService.loadPayPalSdk).toHaveBeenCalledWith(
+                defaultMethodId,
+            );
+            expect(bigCommercePaymentsIntegrationService.getPayPalSdkOrThrow).toHaveBeenCalled();
             expect(paypalIntegrationService.loadPayPalSdk).not.toHaveBeenCalled();
+            expect(paypalIntegrationService.getPayPalSdkOrThrow).not.toHaveBeenCalled();
         });
 
         it('loads paypal sdk', async () => {
             await strategy.initialize(initializationOptions);
 
-            expect(paypalIntegrationService.loadPayPalSdk).toHaveBeenCalledWith(defaultMethodId);
+            expect(bigCommercePaymentsIntegrationService.loadPayPalSdk).toHaveBeenCalledWith(
+                defaultMethodId,
+            );
         });
     });
 
@@ -601,7 +628,7 @@ describe('BigCommercePaymentsPayLaterPaymentStrategy', () => {
         it('does not execute PayPal button initialization logic if bannerContainerId is provided', async () => {
             await strategy.initialize(options);
 
-            expect(paypalIntegrationService.loadPayPalSdk).not.toHaveBeenCalledWith(
+            expect(bigCommercePaymentsIntegrationService.loadPayPalSdk).not.toHaveBeenCalledWith(
                 defaultMethodId,
             );
         });

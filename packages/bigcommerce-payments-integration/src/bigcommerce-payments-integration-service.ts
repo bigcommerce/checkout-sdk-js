@@ -78,6 +78,7 @@ export default class BigCommercePaymentsIntegrationService {
             initializesOnCheckoutPage,
             forceLoad,
             requestedClientMetadataId,
+            state.getLocale(),
         );
 
         // An SDK already loaded for an earlier cart keeps that cart's id; send the one it carries.

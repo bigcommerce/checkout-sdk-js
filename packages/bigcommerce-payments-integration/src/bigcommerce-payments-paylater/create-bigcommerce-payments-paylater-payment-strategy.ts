@@ -9,6 +9,8 @@ import {
 } from '@bigcommerce/checkout-sdk/paypal-utils';
 import { LoadingIndicator } from '@bigcommerce/checkout-sdk/ui';
 
+import createBigCommercePaymentsIntegrationService from '../create-bigcommerce-payments-integration-service';
+
 import BigCommercePaymentsPayLaterPaymentStrategy from './bigcommerce-payments-paylater-payment-strategy';
 
 const createBigCommercePaymentsPayLaterPaymentStrategy: PaymentStrategyFactory<
@@ -21,6 +23,7 @@ const createBigCommercePaymentsPayLaterPaymentStrategy: PaymentStrategyFactory<
             containerStyles: LOADING_INDICATOR_STYLES,
         }),
         createPayPalSdkScriptLoader(),
+        createBigCommercePaymentsIntegrationService(paymentIntegrationService),
     );
 
 export default toResolvableModule(createBigCommercePaymentsPayLaterPaymentStrategy, [

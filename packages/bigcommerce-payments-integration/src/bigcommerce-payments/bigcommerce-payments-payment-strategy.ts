@@ -33,6 +33,8 @@ import {
 import { LoadingIndicator } from '@bigcommerce/checkout-sdk/ui';
 import { isBaseInstrument } from '@bigcommerce/checkout-sdk/utility';
 
+import BigCommercePaymentsIntegrationService from '../bigcommerce-payments-integration-service';
+
 import BigCommercePaymentsPaymentInitializeOptions, {
     WithBigCommercePaymentsPaymentInitializeOptions,
 } from './bigcommerce-payments-payment-initialize-options';
@@ -48,6 +50,8 @@ export default class BigCommercePaymentsPaymentStrategy implements PaymentStrate
         private paypalIntegrationService: PayPalIntegrationService,
         private paypalSdkScriptLoader: PayPalSdkScriptLoader,
         private loadingIndicator: LoadingIndicator,
+        // PAYPAL-7373: loads the SDK in the currency the shopper chose to pay in
+        private bigCommercePaymentsIntegrationService: BigCommercePaymentsIntegrationService,
     ) {}
 
     async initialize(
@@ -128,7 +132,7 @@ export default class BigCommercePaymentsPaymentStrategy implements PaymentStrate
 
         this.loadingIndicatorContainer = container?.split('#')[1];
 
-        await this.paypalIntegrationService.loadPayPalSdk(methodId);
+        await this.bigCommercePaymentsIntegrationService.loadPayPalSdk(methodId);
 
         if (bigcommerce_payments.onInit && typeof bigcommerce_payments.onInit === 'function') {
             bigcommerce_payments.onInit(() => this.renderButton(methodId, bigcommerce_payments));
@@ -169,7 +173,7 @@ export default class BigCommercePaymentsPaymentStrategy implements PaymentStrate
             await this.paymentIntegrationService.submitPayment(paymentPayload);
         } catch (error: unknown) {
             if (this.isProviderError(error)) {
-                await this.paypalIntegrationService.loadPayPalSdk(payment.methodId);
+                await this.bigCommercePaymentsIntegrationService.loadPayPalSdk(payment.methodId);
 
                 await new Promise((_resolve, reject) => {
                     if (this.bigcommerce_payments) {
@@ -272,7 +276,7 @@ export default class BigCommercePaymentsPaymentStrategy implements PaymentStrate
         methodId: string,
         bigcommerce_payments: BigCommercePaymentsPaymentInitializeOptions,
     ): void {
-        const paypalSdk = this.paypalIntegrationService.getPayPalSdkOrThrow();
+        const paypalSdk = this.bigCommercePaymentsIntegrationService.getPayPalSdkOrThrow();
 
         const state = this.paymentIntegrationService.getState();
         const paymentMethod = state.getPaymentMethodOrThrow<PayPalInitializationData>(methodId);

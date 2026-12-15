@@ -83,6 +83,7 @@ describe('BigCommercePaymentsIntegrationService', () => {
         jest.spyOn(state, 'getPaymentMethodOrThrow').mockReturnValue(paymentMethod);
         jest.spyOn(state, 'getCartOrThrow').mockReturnValue(cart);
         jest.spyOn(state, 'getConsignmentsOrThrow').mockReturnValue(consignments);
+        jest.spyOn(state, 'getLocale').mockReturnValue('en-US');
 
         jest.spyOn(bigCommercePaymentsScriptLoader, 'getPayPalSDK').mockResolvedValue(paypalSdk);
     });
@@ -113,6 +114,7 @@ describe('BigCommercePaymentsIntegrationService', () => {
                 false,
                 false,
                 undefined,
+                'en-US',
             );
             expect(output).toBe(paypalSdk);
         });
@@ -132,6 +134,7 @@ describe('BigCommercePaymentsIntegrationService', () => {
                 false,
                 false,
                 undefined,
+                'en-US',
             );
             expect(output).toBe(paypalSdk);
         });
@@ -166,6 +169,7 @@ describe('BigCommercePaymentsIntegrationService', () => {
                 false,
                 false,
                 undefined,
+                'en-US',
             );
         });
 
@@ -199,6 +203,7 @@ describe('BigCommercePaymentsIntegrationService', () => {
                 false,
                 false,
                 undefined,
+                'en-US',
             );
         });
 
@@ -233,6 +238,7 @@ describe('BigCommercePaymentsIntegrationService', () => {
                 false,
                 false,
                 undefined,
+                'en-US',
             );
         });
 
@@ -249,6 +255,7 @@ describe('BigCommercePaymentsIntegrationService', () => {
                 false,
                 false,
                 cart.id.replace(/-/g, ''),
+                'en-US',
             );
         });
 
@@ -263,6 +270,7 @@ describe('BigCommercePaymentsIntegrationService', () => {
                 false,
                 false,
                 undefined,
+                'en-US',
             );
         });
     });

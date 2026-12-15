@@ -25,6 +25,8 @@ import {
 } from '@bigcommerce/checkout-sdk/paypal-utils';
 import { LoadingIndicator } from '@bigcommerce/checkout-sdk/ui';
 
+import BigCommercePaymentsIntegrationService from '../bigcommerce-payments-integration-service';
+
 import BigCommercePaymentsPayLaterPaymentInitializeOptions, {
     WithBigCommercePaymentsPayLaterPaymentInitializeOptions,
 } from './bigcommerce-payments-paylater-payment-initialize-options';
@@ -39,6 +41,8 @@ export default class BigCommercePaymentsPayLaterPaymentStrategy implements Payme
         private paypalIntegrationService: PayPalIntegrationService,
         private loadingIndicator: LoadingIndicator,
         private paypalSdkScriptLoader: PayPalSdkScriptLoader,
+        // PAYPAL-7373: loads the SDK in the currency the shopper chose to pay in
+        private bigCommercePaymentsIntegrationService: BigCommercePaymentsIntegrationService,
     ) {}
 
     async initialize(
@@ -101,7 +105,7 @@ export default class BigCommercePaymentsPayLaterPaymentStrategy implements Payme
             return;
         }
 
-        await this.paypalIntegrationService.loadPayPalSdk(methodId);
+        await this.bigCommercePaymentsIntegrationService.loadPayPalSdk(methodId);
 
         this.loadingIndicatorContainer = container?.split('#')[1];
 
@@ -150,7 +154,7 @@ export default class BigCommercePaymentsPayLaterPaymentStrategy implements Payme
             );
         }
 
-        const bigCommerceSdk = this.paypalIntegrationService.getPayPalSdkOrThrow();
+        const bigCommerceSdk = this.bigCommercePaymentsIntegrationService.getPayPalSdkOrThrow();
 
         const state = this.paymentIntegrationService.getState();
         const paymentMethod = state.getPaymentMethodOrThrow<PayPalInitializationData>(methodId);

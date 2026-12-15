@@ -209,6 +209,7 @@ export interface BigCommercePaymentsScriptParams {
         commit?: boolean;
         intent?: BigCommercePaymentsIntent;
         components?: ComponentsScriptType;
+        locale?: string;
     };
     attributes: {
         'data-client-token'?: string;
