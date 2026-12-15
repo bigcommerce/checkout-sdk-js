@@ -145,7 +145,9 @@ export default class Adyenv3PaymentStrategy implements PaymentStrategy {
             this.isAdyenSdkUpgradeEnabled,
         );
 
-        this.paymentComponent = await this._mountPaymentComponent(paymentMethod);
+        if (this._shouldMountPaymentComponent(paymentMethod.method)) {
+            this.paymentComponent = await this._mountPaymentComponent(paymentMethod);
+        }
 
         if (
             paymentMethod.method === AdyenPaymentMethodType.CreditCard ||
@@ -598,6 +600,12 @@ export default class Adyenv3PaymentStrategy implements PaymentStrategy {
         }
 
         return paymentComponent;
+    }
+
+    // Adyen's Atome component ignores `visibility` and always shows and validates its own name,
+    // phone and billing address inputs. BigPay sends these from the order, so it is not mounted.
+    private _shouldMountPaymentComponent(method: string): boolean {
+        return method !== AdyenPaymentMethodType.Atome;
     }
 
     private _isOneyPaymentMethod(method: string): boolean {

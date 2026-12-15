@@ -75,6 +75,7 @@ export enum AdyenComponentType {
 export enum AdyenPaymentMethodType {
     ACH = 'ach',
     AliPay = 'alipay',
+    Atome = 'atome',
     Bancontact = 'bcmc',
     CreditCard = 'scheme',
     Klarna = 'klarna',

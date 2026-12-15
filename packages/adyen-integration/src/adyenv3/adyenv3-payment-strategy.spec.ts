@@ -479,6 +479,17 @@ describe('AdyenV3PaymentStrategy', () => {
                     }),
                 );
             });
+
+            it('does not mount a payment component for Atome', async () => {
+                jest.spyOn(
+                    paymentIntegrationService.getState(),
+                    'getPaymentMethodOrThrow',
+                ).mockReturnValue(getAdyenV3('atome'));
+
+                await strategy.initialize(options);
+
+                expect(adyenCheckout.create).not.toHaveBeenCalled();
+            });
         });
 
         describe('#execute', () => {
@@ -691,6 +702,32 @@ describe('AdyenV3PaymentStrategy', () => {
                                             getBoletoComponentState().data.socialSecurityNumber,
                                         ...getBoletoComponentState().data.shopperName,
                                         type: 'boletobancario',
+                                        origin: window.location.origin,
+                                    }),
+                                },
+                            }),
+                        }),
+                    }),
+                );
+            });
+
+            it('calls submitPayment with only the payment method type for Atome', async () => {
+                jest.spyOn(
+                    paymentIntegrationService.getState(),
+                    'getPaymentMethodOrThrow',
+                ).mockReturnValue(getAdyenV3('atome'));
+
+                await strategy.initialize(options);
+                await strategy.execute({ payment: { methodId: 'atome' } });
+
+                expect(paymentIntegrationService.submitPayment).toHaveBeenCalledWith(
+                    expect.objectContaining({
+                        methodId: 'atome',
+                        paymentData: expect.objectContaining({
+                            formattedPayload: expect.objectContaining({
+                                credit_card_token: {
+                                    token: JSON.stringify({
+                                        type: 'atome',
                                         origin: window.location.origin,
                                     }),
                                 },
