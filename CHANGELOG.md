@@ -2,6 +2,13 @@
 
 All notable changes to this project will be documented in this file. See [standard-version](https://github.com/conventional-changelog/standard-version) for commit guidelines.
 
+## [1.1012.0](https://github.com/bigcommerce/checkout-sdk-js/compare/v1.1011.0...v1.1012.0) (2026-12-15)
+
+
+### Features
+
+* **payment:** pass onBehalfOf to Stripe Elements in Link v2 strategies ([#3522](https://github.com/bigcommerce/checkout-sdk-js/issues/3522)) ([06e023c](https://github.com/bigcommerce/checkout-sdk-js/commit/06e023c8207df008c99b1b06a9cddda62688b35d))
+
 ## [1.1011.0](https://github.com/bigcommerce/checkout-sdk-js/compare/v1.1010.1...v1.1011.0) (2026-12-15)
 
 
