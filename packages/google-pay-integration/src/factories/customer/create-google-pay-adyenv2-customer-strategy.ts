@@ -10,6 +10,7 @@ import GooglePayGateway from '../../gateways/google-pay-gateway';
 import GooglePayCustomerStrategy from '../../google-pay-customer-strategy';
 import GooglePayPaymentProcessor from '../../google-pay-payment-processor';
 import createGooglePayScriptLoader from '../create-google-pay-script-loader';
+import createGooglePayAdyenV2PaymentStrategy from '../payment/create-google-pay-adyenv2-payment-strategy';
 
 const createGooglePayAdyenV2CustomerStrategy: CustomerStrategyFactory<GooglePayCustomerStrategy> = (
     paymentIntegrationService,
@@ -24,6 +25,7 @@ const createGooglePayAdyenV2CustomerStrategy: CustomerStrategyFactory<GooglePayC
             requestSender,
             createFormPoster(),
         ),
+        createGooglePayAdyenV2PaymentStrategy(paymentIntegrationService),
     );
 };
 
