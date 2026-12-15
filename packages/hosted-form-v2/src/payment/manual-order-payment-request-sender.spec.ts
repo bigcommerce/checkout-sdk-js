@@ -190,7 +190,11 @@ describe('ManualOrderPaymentRequestSender', () => {
         });
 
         it('sends net terms and reference inside the manual_invoice instrument', async () => {
-            requestInitializationData.invoiceOptions = { netTerms: 'NET_30', reference: 'PO-123' };
+            requestInitializationData = {
+                paymentMethodId: invoicePaymentMethod,
+                paymentSessionToken: pstToken,
+                invoiceOptions: { netTerms: 'NET_30', reference: 'PO-123' },
+            };
 
             const result = await manualOrderPaymentRequestSender.submitPayment(
                 requestInitializationData,
@@ -220,9 +224,10 @@ describe('ManualOrderPaymentRequestSender', () => {
         });
 
         it('trims whitespace around the reference', async () => {
-            requestInitializationData.invoiceOptions = {
-                netTerms: 'NET_30',
-                reference: '  PO-123  ',
+            requestInitializationData = {
+                paymentMethodId: invoicePaymentMethod,
+                paymentSessionToken: pstToken,
+                invoiceOptions: { netTerms: 'NET_30', reference: '  PO-123  ' },
             };
 
             await manualOrderPaymentRequestSender.submitPayment(
@@ -247,9 +252,10 @@ describe('ManualOrderPaymentRequestSender', () => {
         });
 
         it.each(['', '   '])('omits a blank reference (%j)', async (reference) => {
-            requestInitializationData.invoiceOptions = {
-                netTerms: 'DUE_ON_RECEIPT',
-                reference,
+            requestInitializationData = {
+                paymentMethodId: invoicePaymentMethod,
+                paymentSessionToken: pstToken,
+                invoiceOptions: { netTerms: 'DUE_ON_RECEIPT', reference },
             };
 
             await manualOrderPaymentRequestSender.submitPayment(

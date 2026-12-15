@@ -21,7 +21,7 @@ export class ManualOrderPaymentRequestSender {
         instrumentFormData: HostedInputValues,
         nonce?: string,
     ): Promise<Response<unknown>> {
-        const { paymentMethodId, paymentSessionToken, invoiceOptions } = requestInitializationData;
+        const { paymentMethodId, paymentSessionToken } = requestInitializationData;
 
         let instrument: Instrument;
 
@@ -36,6 +36,10 @@ export class ManualOrderPaymentRequestSender {
                 note: instrumentFormData.note ?? '',
             };
         } else if (paymentMethodId === invoicePaymentMethod) {
+            const invoiceOptions =
+                'invoiceOptions' in requestInitializationData
+                    ? requestInitializationData.invoiceOptions
+                    : undefined;
             const reference = invoiceOptions?.reference?.trim();
 
             instrument = {
