@@ -2,6 +2,13 @@
 
 All notable changes to this project will be documented in this file. See [standard-version](https://github.com/conventional-changelog/standard-version) for commit guidelines.
 
+## [1.1011.0](https://github.com/bigcommerce/checkout-sdk-js/compare/v1.1010.1...v1.1011.0) (2026-12-15)
+
+
+### Features
+
+* **payment:** PAYMENTS-12588 Send a flag that human verification is supported via vaulting hosted forms ([6571a9d](https://github.com/bigcommerce/checkout-sdk-js/commit/6571a9d5e2e3dccf75860ecc79d79eaf1d8c7e3f))
+
 ### [1.1010.1](https://github.com/bigcommerce/checkout-sdk-js/compare/v1.1010.0...v1.1010.1) (2026-12-14)
 
 
