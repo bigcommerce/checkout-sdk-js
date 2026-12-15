@@ -47,6 +47,7 @@ describe('StorefrontStoredCardRequestSender', () => {
                         default_instrument:
                             StoredCardHostedFormInstrumentFormAPIMock.default_Instrument,
                         currency_code: StoredCardHostedFormDataMock.currencyCode,
+                        human_verification_supported: true,
                     }),
                     headers,
                 },
@@ -72,6 +73,7 @@ describe('StorefrontStoredCardRequestSender', () => {
                         default_instrument:
                             StoredCardHostedFormInstrumentFormAPIMock.default_Instrument,
                         currency_code: StoredCardHostedFormDataMock.currencyCode,
+                        human_verification_supported: true,
                         human_verification: {
                             id: 'recaptcha_v2_verification',
                             parameters: { token: 'grecaptcha-token-123' },
