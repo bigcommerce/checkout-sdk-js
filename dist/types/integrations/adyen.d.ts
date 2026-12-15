@@ -62,6 +62,7 @@ declare class Adyenv3PaymentStrategy implements PaymentStrategy {
     private _createComponent;
     private _mountCardVerificationComponent;
     private _mountPaymentComponent;
+    private _shouldMountPaymentComponent;
     private _isOneyPaymentMethod;
     private _isKlarnaPaymentMethod;
     private _processAdditionalAction;

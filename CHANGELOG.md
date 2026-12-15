@@ -2,6 +2,13 @@
 
 All notable changes to this project will be documented in this file. See [standard-version](https://github.com/conventional-changelog/standard-version) for commit guidelines.
 
+## [1.1013.0](https://github.com/bigcommerce/checkout-sdk-js/compare/v1.1012.0...v1.1013.0) (2026-12-15)
+
+
+### Features
+
+* **payment:** PI-5924 [Adyen] Do not mount Adyen component for Atome ([2bb1dd9](https://github.com/bigcommerce/checkout-sdk-js/commit/2bb1dd90a5043652943addaacb95253314cdc712))
+
 ## [1.1012.0](https://github.com/bigcommerce/checkout-sdk-js/compare/v1.1011.0...v1.1012.0) (2026-12-15)
 
 

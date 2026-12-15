@@ -327,6 +327,7 @@ declare interface AdyenPaymentMethodState {
 declare enum AdyenPaymentMethodType {
     ACH = "ach",
     AliPay = "alipay",
+    Atome = "atome",
     Bancontact = "bcmc",
     CreditCard = "scheme",
     Klarna = "klarna",

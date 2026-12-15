@@ -20,6 +20,12 @@
 
 ***
 
+### Atome
+
+> **Atome**: `"atome"`
+
+***
+
 ### Bancontact
 
 > **Bancontact**: `"bcmc"`
