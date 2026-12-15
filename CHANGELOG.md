@@ -2,6 +2,13 @@
 
 All notable changes to this project will be documented in this file. See [standard-version](https://github.com/conventional-changelog/standard-version) for commit guidelines.
 
+### [1.1013.1](https://github.com/bigcommerce/checkout-sdk-js/compare/v1.1013.0...v1.1013.1) (2026-12-15)
+
+
+### Bug Fixes
+
+* **payment:** PI-6051 BlueSnap Direct: "no data-bluesnap tags found" after leaving Payment step ([42ccd28](https://github.com/bigcommerce/checkout-sdk-js/commit/42ccd289a74ef1caa7af5b67471283491c2fe993))
+
 ## [1.1013.0](https://github.com/bigcommerce/checkout-sdk-js/compare/v1.1012.0...v1.1013.0) (2026-12-15)
 
 
