@@ -205,6 +205,85 @@ describe('BigCommercePaymentsScriptLoader', () => {
             expect(loader.loadScript).toHaveBeenCalledTimes(1);
         });
 
+        describe('when loads overlap', () => {
+            const hostWindow: BigCommercePaymentsHostWindow = window;
+            const settle = () => new Promise((resolve) => process.nextTick(resolve));
+
+            // Loaded SDKs are cached across tests by URL: these tests use currencies no other test loads
+            const loadSdkFor = async (currencyCode: string): Promise<PayPalSDK> => {
+                const sdk = getPayPalSDKMock();
+
+                jest.spyOn(loader, 'loadScript').mockImplementation(() => {
+                    hostWindow.bigCommercePaymentsPayPalSDK = sdk;
+
+                    return Promise.resolve();
+                });
+
+                await paypalLoader.getPayPalSDK(paymentMethod, currencyCode);
+
+                return sdk;
+            };
+
+            it('does not record the SDK another load created as its own', async () => {
+                const dkkSdk = await loadSdkFor('DKK');
+
+                await loadSdkFor('CZK');
+
+                const hufSdk = getPayPalSDKMock();
+                // Scripts now finish when the test says so. The HUF script creates an SDK;
+                // the DKK URL was loaded before, so its script doesn't run again.
+                const finishScript: Record<string, (() => void) | undefined> = {};
+
+                jest.spyOn(loader, 'loadScript').mockImplementation(
+                    (src: string) =>
+                        new Promise((resolve) => {
+                            const isHuf = src.includes('currency=HUF');
+
+                            finishScript[isHuf ? 'HUF' : 'DKK'] = () => {
+                                if (isHuf) {
+                                    hostWindow.bigCommercePaymentsPayPalSDK = hufSdk;
+                                }
+
+                                resolve();
+                            };
+                        }),
+                );
+
+                const hufLoad = paypalLoader.getPayPalSDK(paymentMethod, 'HUF');
+                const dkkLoad = paypalLoader.getPayPalSDK(paymentMethod, 'DKK');
+
+                finishScript.HUF?.();
+                await settle();
+                finishScript.DKK?.();
+
+                expect(await hufLoad).toBe(hufSdk);
+                expect(await dkkLoad).toBe(dkkSdk);
+
+                // The HUF SDK wasn't recorded under the DKK URL: each currency still gets its own
+                jest.spyOn(loader, 'loadScript').mockResolvedValue(undefined);
+
+                expect(await paypalLoader.getPayPalSDK(paymentMethod, 'HUF')).toBe(hufSdk);
+                expect(await paypalLoader.getPayPalSDK(paymentMethod, 'DKK')).toBe(dkkSdk);
+            });
+
+            it('gives each load its own SDK when both URLs were loaded before', async () => {
+                const ronSdk = await loadSdkFor('RON');
+                const bgnSdk = await loadSdkFor('BGN');
+
+                await loadSdkFor('ISK');
+
+                // The script loader doesn't run a URL it loaded before
+                jest.spyOn(loader, 'loadScript').mockResolvedValue(undefined);
+
+                const ronLoad = paypalLoader.getPayPalSDK(paymentMethod, 'RON');
+                const bgnLoad = paypalLoader.getPayPalSDK(paymentMethod, 'BGN');
+
+                expect(await ronLoad).toBe(ronSdk);
+                expect(await bgnLoad).toBe(bgnSdk);
+                expect(await paypalLoader.getPayPalSDK(paymentMethod, 'RON')).toBe(ronSdk);
+            });
+        });
+
         it('keeps the loaded SDK for the same currency', async () => {
             await paypalLoader.getPayPalSDK(paymentMethod, 'USD');
             await paypalLoader.getPayPalSDK(paymentMethod, 'USD');
