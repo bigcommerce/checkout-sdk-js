@@ -187,22 +187,26 @@ describe('BigCommercePaymentsScriptLoader', () => {
             expect(loader.loadScript).toHaveBeenCalledTimes(1);
         });
 
-        it('keeps an SDK of unknown currency when its URL was loaded before, without throwing', async () => {
+        it('does not hand back or record an SDK of unknown currency its script did not create', async () => {
             const otherLoaderSdk = getPayPalSDKMock();
 
             (window as BigCommercePaymentsHostWindow).bigCommercePaymentsPayPalSDK = otherLoaderSdk;
 
-            // The script loader doesn't run a URL it loaded before
+            // Another loader loaded this URL, so the shared script cache doesn't run it again,
+            // and the SDK on the page may have come from another URL
             jest.spyOn(loader, 'loadScript').mockResolvedValue(undefined);
 
-            await expect(paypalLoader.getPayPalSDK(paymentMethod, 'SEK')).resolves.toBe(
+            await expect(paypalLoader.getPayPalSDK(paymentMethod, 'SEK')).rejects.toBeInstanceOf(
+                PaymentMethodClientUnavailableError,
+            );
+            // Not recorded as SEK: a later SEK load still checks it, and still refuses it
+            await expect(paypalLoader.getPayPalSDK(paymentMethod, 'SEK')).rejects.toBeInstanceOf(
+                PaymentMethodClientUnavailableError,
+            );
+            expect(loader.loadScript).toHaveBeenCalledTimes(2);
+            expect((window as BigCommercePaymentsHostWindow).bigCommercePaymentsPayPalSDK).toBe(
                 otherLoaderSdk,
             );
-            // Now known to be SEK: not loaded again
-            await expect(paypalLoader.getPayPalSDK(paymentMethod, 'SEK')).resolves.toBe(
-                otherLoaderSdk,
-            );
-            expect(loader.loadScript).toHaveBeenCalledTimes(1);
         });
 
         describe('when loads overlap', () => {

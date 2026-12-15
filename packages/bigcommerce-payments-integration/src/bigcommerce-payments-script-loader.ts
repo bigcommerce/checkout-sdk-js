@@ -67,9 +67,7 @@ export default class BigCommercePaymentsScriptLoader {
             : undefined;
         const isOtherCurrency =
             currentSdkCurrency !== undefined && currentSdkCurrency !== currencyCode;
-        // An SDK another loader created has no known currency: load it again to be sure.
-        // If its URL was loaded before, the script doesn't run again and the SDK is kept,
-        // which is right: the currency is part of the URL.
+        // An SDK another loader created has no known currency: load it again to be sure
         const isUnknownCurrency = !!currentSdk && currentSdkCurrency === undefined;
 
         if (
@@ -133,8 +131,11 @@ export default class BigCommercePaymentsScriptLoader {
         } else if (sdkCreatedBySrc) {
             // A URL loaded before is not run again: switch back to the SDK it created
             this.window.bigCommercePaymentsPayPalSDK = sdkCreatedBySrc;
-        } else if (sdkOnPageCurrency !== undefined && sdkOnPageCurrency !== currencyCode) {
-            // No SDK for the new currency: don't hand back one that charges in another currency
+        } else if (sdkOnPage && sdkOnPageCurrency !== currencyCode) {
+            // No SDK for this URL, and the one on the page is in another currency or in one this
+            // loader can't tell: another loader may have loaded this URL (the script cache is
+            // shared), so its script doesn't run again, and the SDK on the page may come from
+            // another URL. Don't hand it back or record it as this currency.
             throw new PaymentMethodClientUnavailableError();
         }
 
