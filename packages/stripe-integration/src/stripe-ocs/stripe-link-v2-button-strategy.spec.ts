@@ -269,6 +269,37 @@ describe('StripeLinkV2ButtonStrategy', () => {
             });
             expect(element.mount).toHaveBeenCalledWith('#checkout-button');
         });
+
+        it('passes onBehalfOf to Stripe Elements when onBehalfOf is provided in initialization data', async () => {
+            stripePaymentMethod.initializationData.onBehalfOf = 'acct_sbcp_merchant';
+
+            try {
+                await strategy.initialize(initialiseOptions);
+
+                expect(stripeClient.elements).toHaveBeenCalledWith(
+                    expect.objectContaining({
+                        mode: 'payment',
+                        onBehalfOf: 'acct_sbcp_merchant',
+                    }),
+                );
+            } finally {
+                delete stripePaymentMethod.initializationData.onBehalfOf;
+            }
+        });
+
+        it('does not pass onBehalfOf to Stripe Elements when onBehalfOf is empty', async () => {
+            stripePaymentMethod.initializationData.onBehalfOf = '';
+
+            try {
+                await strategy.initialize(initialiseOptions);
+
+                expect(stripeClient.elements).toHaveBeenCalledWith(
+                    expect.not.objectContaining({ onBehalfOf: expect.anything() }),
+                );
+            } finally {
+                delete stripePaymentMethod.initializationData.onBehalfOf;
+            }
+        });
     });
 
     describe('payment method loading', () => {

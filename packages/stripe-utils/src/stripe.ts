@@ -896,6 +896,7 @@ export interface StripeInitializationData {
     hasSectionOnTopOfPaymentsList?: boolean;
     asyncPaymentValidation?: boolean;
     skipUnchangedCheckoutSessionUpdate?: boolean;
+    onBehalfOf?: string;
 }
 
 export interface StripeElementUpdateOptions {
@@ -1003,6 +1004,7 @@ export interface StripeLinkV2Options {
     currency?: string;
     captureMethod?: 'automatic' | 'manual';
     amount?: number;
+    onBehalfOf?: string;
 }
 
 export interface StripeFormattedPaymentPayload {
