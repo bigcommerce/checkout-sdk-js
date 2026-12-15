@@ -64,6 +64,26 @@ The available shipping options.
 The filtered shipping options.
 A function that filters the available shipping options.
 
+***
+
+### loadingContainerId?
+
+> `optional` **loadingContainerId?**: `string`
+
+The ID of an HTML element where a loading spinner is shown while the payment is being
+submitted after the shopper confirms the Google Pay payment sheet.
+It is used only when `payImmediately` is enabled.
+
+***
+
+### payImmediately?
+
+> `optional` **payImmediately?**: `boolean`
+
+When enabled, the payment is submitted straight after the shopper confirms
+the Google Pay payment sheet, instead of redirecting them to the payment step.
+By default, it follows the `isPlaceOrderInModalExperimentOn` flag of the payment method.
+
 ## Methods
 
 ### onClick()?

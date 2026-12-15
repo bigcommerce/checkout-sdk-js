@@ -2,6 +2,13 @@
 
 All notable changes to this project will be documented in this file. See [standard-version](https://github.com/conventional-changelog/standard-version) for commit guidelines.
 
+## [1.1014.0](https://github.com/bigcommerce/checkout-sdk-js/compare/v1.1013.1...v1.1014.0) (2026-12-15)
+
+
+### Features
+
+* **payment:** [FE] [Google Pay] Place the order directly from the Google Pay modal, without redirecting to checkout ([15ff2a9](https://github.com/bigcommerce/checkout-sdk-js/commit/15ff2a99a396bfab41c7515a3b5ad7aa8af0e680))
+
 ### [1.1013.1](https://github.com/bigcommerce/checkout-sdk-js/compare/v1.1013.0...v1.1013.1) (2026-12-15)
 
 

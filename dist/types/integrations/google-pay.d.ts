@@ -272,6 +272,7 @@ declare interface GooglePayBaseInitializationData {
     storeCountry?: string;
     buyerCountry?: string;
     isWebViewExperimentOn?: boolean;
+    isPlaceOrderInModalExperimentOn?: boolean;
 }
 
 declare interface GooglePayBigCommercePaymentsInitializationData extends GooglePayBaseInitializationData {
@@ -326,6 +327,18 @@ declare interface GooglePayButtonInitializeOptions {
      */
     currencyCode?: string;
     /**
+     * When enabled, the payment is submitted straight after the shopper confirms
+     * the Google Pay payment sheet, instead of redirecting them to the checkout page.
+     * By default, it follows the `isPlaceOrderInModalExperimentOn` flag of the payment method.
+     */
+    payImmediately?: boolean;
+    /**
+     * The ID of an HTML element where a loading spinner is shown while the payment is being
+     * submitted after the shopper confirms the Google Pay payment sheet.
+     * It is used only when `payImmediately` is enabled.
+     */
+    loadingContainerId?: string;
+    /**
      * @param shippingOptions - The available shipping options.
      * @returns The filtered shipping options.
      * A function that filters the available shipping options.
@@ -359,11 +372,17 @@ declare class GooglePayButtonStrategy implements CheckoutButtonStrategy {
     private _currencyCode?;
     private _buyNowInitializeOptions?;
     private _countryCode?;
-    constructor(_paymentIntegrationService: PaymentIntegrationService, _googlePayPaymentProcessor: GooglePayPaymentProcessor);
+    private _shouldPayImmediately;
+    private _paymentStrategy;
+    private _loadingIndicator;
+    private _loadingIndicatorContainer?;
+    constructor(_paymentIntegrationService: PaymentIntegrationService, _googlePayPaymentProcessor: GooglePayPaymentProcessor, paymentStrategy?: GooglePayPaymentStrategy);
     initialize(options: CheckoutButtonInitializeOptions & WithGooglePayButtonInitializeOptions): Promise<void>;
     deinitialize(): Promise<void>;
     private _handleClick;
     private _interactWithPaymentSheet;
+    private _processPaymentSheetResponse;
+    private _toggleLoadingIndicator;
     private _getGooglePayClientOptions;
     private _createBuyNowCartOrThrow;
     private _getBuyNowTransactionInfo;
@@ -449,6 +468,18 @@ declare interface GooglePayCustomerInitializeOptions {
      */
     buttonType?: GooglePayButtonType;
     /**
+     * When enabled, the payment is submitted straight after the shopper confirms
+     * the Google Pay payment sheet, instead of redirecting them to the payment step.
+     * By default, it follows the `isPlaceOrderInModalExperimentOn` flag of the payment method.
+     */
+    payImmediately?: boolean;
+    /**
+     * The ID of an HTML element where a loading spinner is shown while the payment is being
+     * submitted after the shopper confirms the Google Pay payment sheet.
+     * It is used only when `payImmediately` is enabled.
+     */
+    loadingContainerId?: string;
+    /**
      * @param shippingOptions - The available shipping options.
      * @returns The filtered shipping options.
      * A function that filters the available shipping options.
@@ -472,7 +503,11 @@ declare class GooglePayCustomerStrategy implements CustomerStrategy {
     private _googlePayPaymentProcessor;
     private _paymentButton?;
     private _methodId?;
-    constructor(_paymentIntegrationService: PaymentIntegrationService, _googlePayPaymentProcessor: GooglePayPaymentProcessor);
+    private _shouldPayImmediately;
+    private _paymentStrategy;
+    private _loadingIndicator;
+    private _loadingIndicatorContainer?;
+    constructor(_paymentIntegrationService: PaymentIntegrationService, _googlePayPaymentProcessor: GooglePayPaymentProcessor, paymentStrategy?: GooglePayPaymentStrategy);
     initialize(options?: CustomerInitializeOptions & WithGooglePayCustomerInitializeOptions): Promise<void>;
     signIn(): Promise<void>;
     signOut(): Promise<void>;
@@ -482,6 +517,8 @@ declare class GooglePayCustomerStrategy implements CustomerStrategy {
     private _addPaymentButton;
     private _handleClick;
     private _interactWithPaymentSheet;
+    private _processPaymentSheetResponse;
+    private _toggleLoadingIndicator;
     private _getMethodId;
 }
 
@@ -837,6 +874,9 @@ declare class GooglePayPaymentStrategy implements PaymentStrategy {
     execute({ payment }: OrderRequestBody): Promise<void>;
     finalize(options?: PaymentRequestOptions): Promise<void>;
     deinitialize(): Promise<void>;
+    payWithSheetResponse(methodId: keyof WithGooglePayPaymentInitializeOptions, response: GooglePayCardDataResponse, { signOutOnFailure }?: {
+        signOutOnFailure?: boolean;
+    }): Promise<void>;
     protected _handleSubmitPaymentFailure(error: unknown, methodId: string): Promise<void>;
     protected _addPaymentButton(walletButton: string, callbacks: Omit_2<GooglePayPaymentInitializeOptions, 'walletButton'>): void;
     protected _addPaymentButtonToContainer(googlePayOptions: GooglePayPaymentInitializeOptions): void;
@@ -851,6 +891,7 @@ declare class GooglePayPaymentStrategy implements PaymentStrategy {
     private _runGooglePayWidgetInteractionWithErrorHandling;
     private _toggleBlockDeinitialization;
     private _toggleLoadingIndicator;
+    private _signOutAfterFailedPayment;
     private _invalidateStalePaymentToken;
     private _isHandleUnsuccessful3dsCheckExperimentOn;
 }
