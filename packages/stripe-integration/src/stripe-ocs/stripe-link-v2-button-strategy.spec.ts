@@ -387,6 +387,34 @@ describe('StripeLinkV2ButtonStrategy', () => {
             expect(onReady).toHaveBeenCalledTimes(1);
         });
 
+        it('calls top-level onReady callback when the element is ready', async () => {
+            const onReady = jest.fn();
+
+            await strategy.initialize({ ...initialiseOptions, onReady });
+
+            expect(onReady).not.toHaveBeenCalled();
+
+            stripeEventEmitter.emit(StripeElementEvent.READY);
+
+            expect(onReady).toHaveBeenCalledTimes(1);
+        });
+
+        it('calls both top-level and stripeocs onReady callbacks', async () => {
+            const onReady = jest.fn();
+            const stripeocsOnReady = jest.fn();
+
+            await strategy.initialize({
+                ...initialiseOptions,
+                onReady,
+                stripeocs: { ...initialiseOptions.stripeocs, onReady: stripeocsOnReady },
+            });
+
+            stripeEventEmitter.emit(StripeElementEvent.READY);
+
+            expect(onReady).toHaveBeenCalledTimes(1);
+            expect(stripeocsOnReady).toHaveBeenCalledTimes(1);
+        });
+
         it('does not fail when onReady is not provided', async () => {
             await strategy.initialize(initialiseOptions);
 
