@@ -3,6 +3,7 @@ import { cloneDeep, merge, noop } from 'lodash';
 import {
     InvalidArgumentError,
     isRequestError,
+    itemsRequireShipping,
     MissingDataError,
     MissingDataErrorType,
     NotInitializedError,
@@ -125,7 +126,6 @@ export default class StripeCSPaymentStrategy implements PaymentStrategy {
 
         await this._updateCheckoutSessionDataBeforePay(gatewayId, methodId, stripeActions);
         await this.paymentIntegrationService.submitOrder(order, options);
-        await this._ensureShippingAddressInCheckoutSession(gatewayId, methodId, stripeActions);
 
         const { id: stripeSessionId } = await stripeActions.getSession();
 
@@ -338,19 +338,30 @@ export default class StripeCSPaymentStrategy implements PaymentStrategy {
     }
 
     /**
-     * For some flows, the Stripe checkout session has no shipping address right after order
-     * creation, even though it was sent before. An additional config request after submitOrder
-     * triggers another BE session update, which populates it.
+     * For some flows (e.g. vaulting), the Stripe checkout session has no shipping address by the
+     * time of Stripe confirmation, even though it was sent before. An additional config request
+     * triggers another BE session update, which populates it. Applies only to the
+     * migrateLinkButtonToCheckoutSession flow, otherwise the address is set on the FE side.
      */
     private async _ensureShippingAddressInCheckoutSession(
         gatewayId: string,
         methodId: string,
         stripeActions: StripeCheckoutSessionActions,
     ): Promise<void> {
-        const { getCart, getShippingAddress } = this.paymentIntegrationService.getState();
-        const isShippingRequired = !!getCart()?.lineItems.physicalItems.length;
+        const state = this.paymentIntegrationService.getState();
+        const { initializationData } = state.getPaymentMethodOrThrow<StripeInitializationData>(
+            methodId,
+            gatewayId,
+        );
 
-        if (!isShippingRequired || !getShippingAddress()) {
+        if (!initializationData?.migrateLinkButtonToCheckoutSession) {
+            return;
+        }
+
+        if (
+            !itemsRequireShipping(state.getCart(), state.getStoreConfig()) ||
+            !state.getShippingAddress()
+        ) {
             return;
         }
 
@@ -365,6 +376,12 @@ export default class StripeCSPaymentStrategy implements PaymentStrategy {
                 params: { method: methodId },
             }),
         );
+
+        const { shippingAddress: updatedShippingAddress } = await stripeActions.getSession();
+
+        if (!updatedShippingAddress) {
+            await this._updateStripeShippingAddress(stripeActions);
+        }
     }
 
     private _getPaymentPayload(
@@ -414,6 +431,13 @@ export default class StripeCSPaymentStrategy implements PaymentStrategy {
 
         const { data: additionalActionData } = error.body?.additional_action_required || {};
         const { token } = additionalActionData || {};
+
+        await this._ensureShippingAddressInCheckoutSession(
+            gatewayId,
+            methodId,
+            await this._getStripeActionsOrThrow(),
+        );
+
         const { session: stripeCheckoutSession, error: stripeError } =
             await this._confirmStripePayment(additionalActionData);
         const { id: checkoutSessionId, status: checkoutSessionStatus } =
