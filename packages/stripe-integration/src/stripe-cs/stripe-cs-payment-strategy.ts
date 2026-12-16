@@ -346,7 +346,6 @@ export default class StripeCSPaymentStrategy implements PaymentStrategy {
     private async _ensureShippingAddressInCheckoutSession(
         gatewayId: string,
         methodId: string,
-        stripeActions: StripeCheckoutSessionActions,
     ): Promise<void> {
         const state = this.paymentIntegrationService.getState();
         const { initializationData } = state.getPaymentMethodOrThrow<StripeInitializationData>(
@@ -354,33 +353,29 @@ export default class StripeCSPaymentStrategy implements PaymentStrategy {
             gatewayId,
         );
 
-        if (!initializationData?.migrateLinkButtonToCheckoutSession) {
-            return;
-        }
-
         if (
+            !initializationData?.migrateLinkButtonToCheckoutSession ||
             !itemsRequireShipping(state.getCart(), state.getStoreConfig()) ||
             !state.getShippingAddress()
         ) {
             return;
         }
 
+        const stripeActions = await this._getStripeActionsOrThrow();
         const { shippingAddress } = await stripeActions.getSession();
 
         if (shippingAddress) {
             return;
         }
 
-        await this._updateStripeCheckoutSessionState(stripeActions, () =>
-            this.paymentIntegrationService.loadPaymentMethod(gatewayId, {
-                params: { method: methodId },
-            }),
-        );
-
-        const { shippingAddress: updatedShippingAddress } = await stripeActions.getSession();
-
-        if (!updatedShippingAddress) {
-            await this._updateStripeShippingAddress(stripeActions);
+        try {
+            await this._updateStripeCheckoutSessionState(stripeActions, () =>
+                this.paymentIntegrationService.loadPaymentMethod(gatewayId, {
+                    params: { method: methodId },
+                }),
+            );
+        } catch {
+            // INFO: Stripe confirmation will show a validation error if something is wrong
         }
     }
 
@@ -432,11 +427,7 @@ export default class StripeCSPaymentStrategy implements PaymentStrategy {
         const { data: additionalActionData } = error.body?.additional_action_required || {};
         const { token } = additionalActionData || {};
 
-        await this._ensureShippingAddressInCheckoutSession(
-            gatewayId,
-            methodId,
-            await this._getStripeActionsOrThrow(),
-        );
+        await this._ensureShippingAddressInCheckoutSession(gatewayId, methodId);
 
         const { session: stripeCheckoutSession, error: stripeError } =
             await this._confirmStripePayment(additionalActionData);
