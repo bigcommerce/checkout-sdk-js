@@ -184,7 +184,9 @@ export default class HostedField {
                 }
 
                 if (event.payload.error.message) {
-                    throw new Error(event.payload.error.message);
+                    throw Object.assign(new Error(event.payload.error.message), {
+                        code: event.payload.error.code,
+                    });
                 }
 
                 throw new Error(event.payload.error.code);
