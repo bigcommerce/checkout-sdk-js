@@ -2,6 +2,13 @@
 
 All notable changes to this project will be documented in this file. See [standard-version](https://github.com/conventional-changelog/standard-version) for commit guidelines.
 
+## [1.1015.0](https://github.com/bigcommerce/checkout-sdk-js/compare/v1.1014.0...v1.1015.0) (2026-12-16)
+
+
+### Features
+
+* **payment:** PAYPAL-7367 support invoice payments for manual orders in hosted form ([#3525](https://github.com/bigcommerce/checkout-sdk-js/issues/3525)) ([fedb904](https://github.com/bigcommerce/checkout-sdk-js/commit/fedb9047610c729753f507cbe1389173c5801bfe))
+
 ## [1.1014.0](https://github.com/bigcommerce/checkout-sdk-js/compare/v1.1013.1...v1.1014.0) (2026-12-15)
 
 

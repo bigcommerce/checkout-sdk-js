@@ -47,6 +47,12 @@ declare interface CustomError extends Error {
     subtype?: string;
 }
 
+declare interface DefaultManualOrderData {
+    paymentMethodId: string;
+    paymentSessionToken: string;
+    token?: string;
+}
+
 declare class DetachmentObserver {
     private _mutationObserver;
     constructor(_mutationObserver: MutationObserverFactory);
@@ -225,10 +231,11 @@ declare interface HostedFormInterface {
     getCardType(): string | undefined;
 }
 
-declare interface HostedFormManualOrderData {
-    paymentMethodId: string;
-    paymentSessionToken: string;
-    token?: string;
+declare type HostedFormManualOrderData = DefaultManualOrderData | InvoiceManualOrderData;
+
+export declare interface HostedFormManualOrderInvoiceOptions {
+    netTerms?: string;
+    reference?: string;
 }
 
 declare interface HostedFormOptions {
@@ -467,6 +474,10 @@ declare class IframeEventPoster<TEvent, TContext = undefined> {
 declare interface IframeEventPostOptions<TSuccessEvent extends IframeEvent, TErrorEvent extends IframeEvent> {
     errorType?: TErrorEvent['type'];
     successType?: TSuccessEvent['type'];
+}
+
+declare interface InvoiceManualOrderData extends DefaultManualOrderData {
+    invoiceOptions?: HostedFormManualOrderInvoiceOptions;
 }
 
 declare interface MutationObeserverCreator {

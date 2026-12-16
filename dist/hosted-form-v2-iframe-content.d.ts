@@ -8,6 +8,12 @@ declare interface AdditionalActionRequired {
     };
 }
 
+declare interface DefaultManualOrderData {
+    paymentMethodId: string;
+    paymentSessionToken: string;
+    token?: string;
+}
+
 declare interface HostedFieldAttachEvent {
     type: HostedFieldEventType.AttachRequested;
     payload: {
@@ -81,10 +87,11 @@ declare type HostedFormErrorDataKeys = 'number' | 'expirationDate' | 'expiration
 
 declare type HostedFormErrorsData = Partial<Record<HostedFormErrorDataKeys, HostedFormErrorData>>;
 
-declare interface HostedFormManualOrderData {
-    paymentMethodId: string;
-    paymentSessionToken: string;
-    token?: string;
+declare type HostedFormManualOrderData = DefaultManualOrderData | InvoiceManualOrderData;
+
+declare interface HostedFormManualOrderInvoiceOptions {
+    netTerms?: string;
+    reference?: string;
 }
 
 declare class HostedInput {
@@ -370,6 +377,10 @@ declare interface IframeEventPostOptions<TSuccessEvent extends IframeEvent, TErr
 }
 
 export declare function initializeHostedInput(options: HostedInputOptions): Promise<HostedInput>;
+
+declare interface InvoiceManualOrderData extends DefaultManualOrderData {
+    invoiceOptions?: HostedFormManualOrderInvoiceOptions;
+}
 
 declare class ManualOrderPaymentRequestSender {
     private _requestSender;
