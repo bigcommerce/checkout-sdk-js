@@ -81,6 +81,13 @@ declare class StripeCSPaymentStrategy implements PaymentStrategy {
     private _collapseStripeElement;
     private _validateStripeElementsOrThrow;
     private _updateCheckoutSessionDataBeforePay;
+    /**
+     * For some flows (e.g. vaulting), the Stripe checkout session has no shipping address by the
+     * time of Stripe confirmation, even though it was sent before. An additional config request
+     * triggers another BE session update, which populates it. Applies only to the
+     * migrateLinkButtonToCheckoutSession flow, otherwise the address is set on the FE side.
+     */
+    private _ensureShippingAddressInCheckoutSession;
     private _getPaymentPayload;
     private _processAdditionalAction;
     private _confirmStripePayment;

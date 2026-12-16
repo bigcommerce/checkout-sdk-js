@@ -2,6 +2,13 @@
 
 All notable changes to this project will be documented in this file. See [standard-version](https://github.com/conventional-changelog/standard-version) for commit guidelines.
 
+### [1.1015.1](https://github.com/bigcommerce/checkout-sdk-js/compare/v1.1015.0...v1.1015.1) (2026-12-16)
+
+
+### Bug Fixes
+
+* **payment:** PROJECT-8189 [Stripe Link] Re-sync Stripe CS shipping address after order creation ([#3530](https://github.com/bigcommerce/checkout-sdk-js/issues/3530)) ([0123d2a](https://github.com/bigcommerce/checkout-sdk-js/commit/0123d2a40905ea3e284740d2e71e331cf72d65b6))
+
 ## [1.1015.0](https://github.com/bigcommerce/checkout-sdk-js/compare/v1.1014.0...v1.1015.0) (2026-12-16)
 
 
