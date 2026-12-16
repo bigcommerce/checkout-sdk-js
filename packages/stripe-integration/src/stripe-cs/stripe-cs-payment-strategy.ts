@@ -339,7 +339,7 @@ export default class StripeCSPaymentStrategy implements PaymentStrategy {
 
     /**
      * For some flows, the Stripe checkout session has no shipping address right after order
-     * creation, even though it was sent before. An additional config request after submitOrder 
+     * creation, even though it was sent before. An additional config request after submitOrder
      * triggers another BE session update, which populates it.
      */
     private async _ensureShippingAddressInCheckoutSession(
