@@ -125,6 +125,7 @@ export default class StripeCSPaymentStrategy implements PaymentStrategy {
 
         await this._updateCheckoutSessionDataBeforePay(gatewayId, methodId, stripeActions);
         await this.paymentIntegrationService.submitOrder(order, options);
+        await this._ensureShippingAddressInCheckoutSession(gatewayId, methodId, stripeActions);
 
         const { id: stripeSessionId } = await stripeActions.getSession();
 
@@ -329,6 +330,36 @@ export default class StripeCSPaymentStrategy implements PaymentStrategy {
         await this._updateStripeShopperData(stripeActions, initializationData);
 
         // INFO: to trigger checkout session data update on the BE side we need to make stripe config request
+        await this._updateStripeCheckoutSessionState(stripeActions, () =>
+            this.paymentIntegrationService.loadPaymentMethod(gatewayId, {
+                params: { method: methodId },
+            }),
+        );
+    }
+
+    /**
+     * For some flows, the Stripe checkout session has no shipping address right after order
+     * creation, even though it was sent before. An additional config request after submitOrder 
+     * triggers another BE session update, which populates it.
+     */
+    private async _ensureShippingAddressInCheckoutSession(
+        gatewayId: string,
+        methodId: string,
+        stripeActions: StripeCheckoutSessionActions,
+    ): Promise<void> {
+        const { getCart, getShippingAddress } = this.paymentIntegrationService.getState();
+        const isShippingRequired = !!getCart()?.lineItems.physicalItems.length;
+
+        if (!isShippingRequired || !getShippingAddress()) {
+            return;
+        }
+
+        const { shippingAddress } = await stripeActions.getSession();
+
+        if (shippingAddress) {
+            return;
+        }
+
         await this._updateStripeCheckoutSessionState(stripeActions, () =>
             this.paymentIntegrationService.loadPaymentMethod(gatewayId, {
                 params: { method: methodId },
