@@ -84,7 +84,7 @@ export default class StripeLinkV2ButtonStrategy implements CheckoutButtonStrateg
     async initialize(
         options: CheckoutButtonInitializeOptions & WithStripeOCSCustomerInitializeOptions,
     ): Promise<void> {
-        const { stripeocs, containerId } = options || {};
+        const { stripeocs, containerId, onReady: onButtonReady } = options || {};
 
         if (!stripeocs || !containerId) {
             throw new NotInitializedError(NotInitializedErrorType.PaymentNotInitialized);
@@ -108,7 +108,16 @@ export default class StripeLinkV2ButtonStrategy implements CheckoutButtonStrateg
         this._loadingIndicatorContainer = loadingContainerId;
 
         this._onComplete = onComplete;
-        this._onReady = onReady;
+        this._onReady =
+            onReady || onButtonReady
+                ? () => {
+                      onReady?.();
+
+                      if (onButtonReady && onButtonReady !== onReady) {
+                          onButtonReady();
+                      }
+                  }
+                : undefined;
         this._filterAvailableShippingOptions = filterAvailableShippingOptions;
 
         if (!isStripePaymentMethodLike(paymentMethod)) {
