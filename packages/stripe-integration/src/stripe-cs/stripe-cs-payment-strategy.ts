@@ -3,6 +3,7 @@ import { cloneDeep, merge, noop } from 'lodash';
 import {
     InvalidArgumentError,
     isRequestError,
+    itemsRequireShipping,
     MissingDataError,
     MissingDataErrorType,
     NotInitializedError,
@@ -336,6 +337,48 @@ export default class StripeCSPaymentStrategy implements PaymentStrategy {
         );
     }
 
+    /**
+     * For some flows (e.g. vaulting), the Stripe checkout session has no shipping address by the
+     * time of Stripe confirmation, even though it was sent before. An additional config request
+     * triggers another BE session update, which populates it. Applies only to the
+     * migrateLinkButtonToCheckoutSession flow, otherwise the address is set on the FE side.
+     */
+    private async _ensureShippingAddressInCheckoutSession(
+        gatewayId: string,
+        methodId: string,
+    ): Promise<void> {
+        const state = this.paymentIntegrationService.getState();
+        const { initializationData } = state.getPaymentMethodOrThrow<StripeInitializationData>(
+            methodId,
+            gatewayId,
+        );
+
+        if (
+            !initializationData?.migrateLinkButtonToCheckoutSession ||
+            !itemsRequireShipping(state.getCart(), state.getStoreConfig()) ||
+            !state.getShippingAddress()
+        ) {
+            return;
+        }
+
+        const stripeActions = await this._getStripeActionsOrThrow();
+        const { shippingAddress } = await stripeActions.getSession();
+
+        if (shippingAddress) {
+            return;
+        }
+
+        try {
+            await this._updateStripeCheckoutSessionState(stripeActions, () =>
+                this.paymentIntegrationService.loadPaymentMethod(gatewayId, {
+                    params: { method: methodId },
+                }),
+            );
+        } catch {
+            // INFO: Stripe confirmation will show a validation error if something is wrong
+        }
+    }
+
     private _getPaymentPayload(
         methodId: string,
         token: string,
@@ -383,6 +426,9 @@ export default class StripeCSPaymentStrategy implements PaymentStrategy {
 
         const { data: additionalActionData } = error.body?.additional_action_required || {};
         const { token } = additionalActionData || {};
+
+        await this._ensureShippingAddressInCheckoutSession(gatewayId, methodId);
+
         const { session: stripeCheckoutSession, error: stripeError } =
             await this._confirmStripePayment(additionalActionData);
         const { id: checkoutSessionId, status: checkoutSessionStatus } =

@@ -1706,6 +1706,250 @@ describe('StripeOCSPaymentStrategy', () => {
             ).rejects.toThrow(Error);
         });
 
+        describe('shipping address re-sync in the checkout session', () => {
+            let getSessionMock: jest.Mock;
+            let updateShippingAddressMock: jest.Mock;
+            let runServerUpdateMock: jest.Mock;
+            let originalGetCart: (() => ReturnType<typeof getCart> | undefined) | undefined;
+            let originalGetShippingAddress:
+                | (() => ReturnType<typeof getShippingAddress> | undefined)
+                | undefined;
+
+            const cartWithShipping = () => {
+                const cart = getCart();
+
+                return {
+                    ...cart,
+                    lineItems: {
+                        ...cart.lineItems,
+                        physicalItems: cart.lineItems.physicalItems.map((item) => ({
+                            ...item,
+                            isShippingRequired: true,
+                        })),
+                    },
+                };
+            };
+
+            const cartWithoutShipping = () => {
+                const cart = getCart();
+
+                return {
+                    ...cart,
+                    lineItems: {
+                        ...cart.lineItems,
+                        physicalItems: [],
+                        customItems: [],
+                    },
+                };
+            };
+
+            const mockPaymentMethod = (migrateLinkButtonToCheckoutSession?: boolean) => {
+                jest.spyOn(
+                    paymentIntegrationService.getState(),
+                    'getPaymentMethodOrThrow',
+                ).mockReturnValue({
+                    ...getStripeOCSMock(),
+                    initializationData: {
+                        ...getStripeOCSMock().initializationData,
+                        migrateLinkButtonToCheckoutSession,
+                    },
+                });
+            };
+
+            const mockStripeCheckout = (
+                sessionShippingAddress?: unknown,
+                serverUpdateResult: { type: StripeLoadActionsResultType; error?: unknown } = {
+                    type: StripeLoadActionsResultType.SUCCESS,
+                },
+            ) => {
+                getSessionMock = jest
+                    .fn()
+                    .mockResolvedValue({ shippingAddress: sessionShippingAddress });
+                updateShippingAddressMock = jest.fn();
+                runServerUpdateMock = jest.fn(async (update: () => Promise<unknown>) => {
+                    await update();
+
+                    return serverUpdateResult;
+                });
+                confirmPaymentMock = jest.fn().mockResolvedValue({
+                    session: {
+                        id: 'paymentIntentId',
+                        status: {
+                            paymentStatus: StripeCheckoutSessionPaymentStatus.UnPaid,
+                        },
+                    },
+                });
+
+                jest.spyOn(stripeScriptLoader, 'getStripeCheckout').mockReturnValue(
+                    Promise.resolve({
+                        ...getStripeCheckoutInstanceMock(),
+                        loadActions: () =>
+                            Promise.resolve({
+                                type: StripeLoadActionsResultType.SUCCESS,
+                                actions: {
+                                    ...getStripeCheckoutSessionActionsMock(),
+                                    confirm: confirmPaymentMock,
+                                    getSession: getSessionMock,
+                                    updateShippingAddress: updateShippingAddressMock,
+                                    runServerUpdate: runServerUpdateMock,
+                                },
+                            }),
+                    }),
+                );
+            };
+
+            const executeWithAdditionalAction = async () => {
+                mockFirstPaymentRequest(errorResponse);
+
+                await stripeCSPaymentStrategy.initialize(stripeOptions);
+
+                // INFO: ignore calls made while initializing, we care only about the second request flow
+                (paymentIntegrationService.loadPaymentMethod as jest.Mock).mockClear();
+                runServerUpdateMock.mockClear();
+                updateShippingAddressMock.mockClear();
+
+                await stripeCSPaymentStrategy.execute(getStripeOCSOrderRequestBodyMock(methodId));
+            };
+
+            beforeEach(() => {
+                const state = paymentIntegrationService.getState();
+
+                originalGetCart = jest.spyOn(state, 'getCart').getMockImplementation();
+                originalGetShippingAddress = jest
+                    .spyOn(state, 'getShippingAddress')
+                    .getMockImplementation();
+
+                // INFO: skip the regular pre-pay BE update to isolate the shipping address re-sync
+                jest.spyOn(
+                    stripeIntegrationService,
+                    'shouldSkipCheckoutStateUpdate',
+                ).mockReturnValue(true);
+                mockPaymentMethod(true);
+                jest.spyOn(paymentIntegrationService.getState(), 'getCart').mockReturnValue(
+                    cartWithShipping(),
+                );
+                jest.spyOn(
+                    paymentIntegrationService.getState(),
+                    'getShippingAddress',
+                ).mockReturnValue(getShippingAddress());
+            });
+
+            afterEach(() => {
+                const state = paymentIntegrationService.getState();
+
+                jest.spyOn(state, 'getCart').mockImplementation(originalGetCart);
+                jest.spyOn(state, 'getShippingAddress').mockImplementation(
+                    originalGetShippingAddress,
+                );
+            });
+
+            it('triggers an additional BE session update before Stripe confirmation when the session has no shipping address', async () => {
+                mockStripeCheckout(undefined);
+
+                await executeWithAdditionalAction();
+
+                expect(runServerUpdateMock).toHaveBeenCalledTimes(1);
+                expect(paymentIntegrationService.loadPaymentMethod).toHaveBeenCalledWith(
+                    gatewayId,
+                    { params: { method: methodId } },
+                );
+                expect(
+                    (paymentIntegrationService.loadPaymentMethod as jest.Mock).mock
+                        .invocationCallOrder[0],
+                ).toBeLessThan(confirmPaymentMock.mock.invocationCallOrder[0]);
+            });
+
+            it('does not update the shipping address from the FE side', async () => {
+                mockStripeCheckout(undefined);
+
+                await executeWithAdditionalAction();
+
+                expect(updateShippingAddressMock).not.toHaveBeenCalled();
+            });
+
+            it('does not trigger the BE session update when the session already has a shipping address', async () => {
+                mockStripeCheckout({ name: 'Test Tester' });
+
+                await executeWithAdditionalAction();
+
+                expect(runServerUpdateMock).not.toHaveBeenCalled();
+                expect(paymentIntegrationService.loadPaymentMethod).not.toHaveBeenCalled();
+                expect(confirmPaymentMock).toHaveBeenCalled();
+            });
+
+            it('does nothing when migrateLinkButtonToCheckoutSession is disabled', async () => {
+                mockPaymentMethod(false);
+                mockStripeCheckout(undefined);
+
+                await executeWithAdditionalAction();
+
+                expect(runServerUpdateMock).not.toHaveBeenCalled();
+                expect(confirmPaymentMock).toHaveBeenCalled();
+            });
+
+            it('does nothing when migrateLinkButtonToCheckoutSession is not provided', async () => {
+                mockPaymentMethod(undefined);
+                mockStripeCheckout(undefined);
+
+                await executeWithAdditionalAction();
+
+                expect(runServerUpdateMock).not.toHaveBeenCalled();
+            });
+
+            it('does nothing when the cart does not require shipping', async () => {
+                jest.spyOn(paymentIntegrationService.getState(), 'getCart').mockReturnValue(
+                    cartWithoutShipping(),
+                );
+                mockStripeCheckout(undefined);
+
+                await executeWithAdditionalAction();
+
+                expect(runServerUpdateMock).not.toHaveBeenCalled();
+            });
+
+            it('does nothing when there is no shipping address in the checkout state', async () => {
+                jest.spyOn(
+                    paymentIntegrationService.getState(),
+                    'getShippingAddress',
+                ).mockReturnValue(undefined);
+                mockStripeCheckout(undefined);
+
+                await executeWithAdditionalAction();
+
+                expect(runServerUpdateMock).not.toHaveBeenCalled();
+            });
+
+            it('proceeds with Stripe confirmation when the BE session update returns an error', async () => {
+                mockStripeCheckout(undefined, {
+                    type: StripeLoadActionsResultType.ERROR,
+                    error: { message: 'update failed' },
+                });
+
+                await executeWithAdditionalAction();
+
+                expect(runServerUpdateMock).toHaveBeenCalledTimes(1);
+                expect(confirmPaymentMock).toHaveBeenCalled();
+                expect(updateShippingAddressMock).not.toHaveBeenCalled();
+            });
+
+            it('proceeds with Stripe confirmation when the BE session update throws', async () => {
+                mockStripeCheckout(undefined);
+                mockFirstPaymentRequest(errorResponse);
+
+                await stripeCSPaymentStrategy.initialize(stripeOptions);
+
+                (paymentIntegrationService.loadPaymentMethod as jest.Mock).mockRejectedValue(
+                    new Error('config request failed'),
+                );
+
+                await expect(
+                    stripeCSPaymentStrategy.execute(getStripeOCSOrderRequestBodyMock(methodId)),
+                ).resolves.not.toThrow();
+
+                expect(confirmPaymentMock).toHaveBeenCalled();
+            });
+        });
+
         describe('session expired error', () => {
             let sessionExpiredErrorResponse: RequestError;
             let initializeSpy: jest.SpyInstance;
