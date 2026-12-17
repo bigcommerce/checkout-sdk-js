@@ -54,7 +54,7 @@ describe('StorefrontStoredCardRequestSender', () => {
             );
         });
 
-        it('includes human_verification in the body when a verification token is provided', async () => {
+        it('includes additional_action in the body when a verification token is provided', async () => {
             await storefrontStoredCardRequestSender.submitPaymentInstrument(
                 StoredCardHostedFormDataMock,
                 StoredCardHostedFormInstrumentFormMock,
@@ -74,9 +74,9 @@ describe('StorefrontStoredCardRequestSender', () => {
                             StoredCardHostedFormInstrumentFormAPIMock.default_Instrument,
                         currency_code: StoredCardHostedFormDataMock.currencyCode,
                         human_verification_supported: true,
-                        human_verification: {
-                            id: 'recaptcha_v2_verification',
-                            parameters: { token: 'grecaptcha-token-123' },
+                        additional_action: {
+                            type: 'recaptcha_v2_verification',
+                            data: { human_verification_token: 'grecaptcha-token-123' },
                         },
                     }),
                     headers,

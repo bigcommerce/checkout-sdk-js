@@ -53,9 +53,9 @@ export default class StorefrontStoredCardRequestSender {
                 currency_code: currencyCode,
                 human_verification_supported: true,
                 ...(humanVerificationToken && {
-                    human_verification: {
-                        id: 'recaptcha_v2_verification',
-                        parameters: { token: humanVerificationToken },
+                    additional_action: {
+                        type: 'recaptcha_v2_verification',
+                        data: { human_verification_token: humanVerificationToken },
                     },
                 }),
             }),
