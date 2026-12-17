@@ -10,11 +10,13 @@ export default class TDOnlineMartScriptLoader {
         private tdOnlineMartWindow: TdOnlineMartHostWindow = window,
     ) {}
 
-    async load(): Promise<TDCustomCheckoutSDK> {
+    async load(useShift4ApiHost = false): Promise<TDCustomCheckoutSDK> {
         if (!this.tdOnlineMartWindow.customcheckout) {
-            await this.scriptLoader.loadScript(
-                'https://libs.na.bambora.com/customcheckout/1/customcheckout.js',
-            );
+            const scriptUrl = useShift4ApiHost
+                ? 'https://libs.bam.shift4api.net/customcheckout/2/customcheckout.js'
+                : 'https://libs.na.bambora.com/customcheckout/1/customcheckout.js';
+
+            await this.scriptLoader.loadScript(scriptUrl);
         }
 
         if (!this.tdOnlineMartWindow.customcheckout) {
