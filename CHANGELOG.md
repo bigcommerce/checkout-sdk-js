@@ -2,6 +2,13 @@
 
 All notable changes to this project will be documented in this file. See [standard-version](https://github.com/conventional-changelog/standard-version) for commit guidelines.
 
+## [1.1016.0](https://github.com/bigcommerce/checkout-sdk-js/compare/v1.1015.1...v1.1016.0) (2026-12-17)
+
+
+### Features
+
+* **payment:** PAYMENTS-12662 Send vaulting human verification as additional_action ([02dd81e](https://github.com/bigcommerce/checkout-sdk-js/commit/02dd81ebabb1f33b9a513d6a2956d1abd2acdc72))
+
 ### [1.1015.1](https://github.com/bigcommerce/checkout-sdk-js/compare/v1.1015.0...v1.1015.1) (2026-12-16)
 
 
