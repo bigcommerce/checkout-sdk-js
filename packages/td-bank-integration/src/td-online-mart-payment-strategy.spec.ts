@@ -127,7 +127,31 @@ describe('TDOnlineMartPaymentStrategy', () => {
                 tdOnlineMartClientScriptInitializationOptions,
             );
 
-            expect(tdOnlineScriptLoader.load).toHaveBeenCalled();
+            expect(tdOnlineScriptLoader.load).toHaveBeenCalledWith(false);
+        });
+
+        it('loads the client with the Shift4 host when the experiment is enabled', async () => {
+            const storeConfig = paymentIntegrationService.getState().getStoreConfigOrThrow();
+
+            jest.spyOn(
+                paymentIntegrationService.getState(),
+                'getStoreConfigOrThrow',
+            ).mockReturnValue({
+                ...storeConfig,
+                checkoutSettings: {
+                    ...storeConfig.checkoutSettings,
+                    features: {
+                        ...storeConfig.checkoutSettings.features,
+                        'PI-5944.tdonlinemart_shift4_api_host': true,
+                    },
+                },
+            });
+
+            await tdOnlineMartPaymentStrategy.initialize(
+                tdOnlineMartClientScriptInitializationOptions,
+            );
+
+            expect(tdOnlineScriptLoader.load).toHaveBeenCalledWith(true);
         });
 
         it('fails to initialize the td online mart strategy and load bolt embedded script if method id is not provided', async () => {

@@ -18,7 +18,7 @@ import {
     PaymentRequestOptions,
     PaymentStrategy,
 } from '@bigcommerce/checkout-sdk/payment-integration-api';
-import { isBaseInstrument } from '@bigcommerce/checkout-sdk/utility';
+import { isBaseInstrument, isExperimentEnabled } from '@bigcommerce/checkout-sdk/utility';
 
 import isCreateTokenError from './is-create-token-error';
 import { isTdOnlineMartAdditionalAction } from './isTdOnlineMartAdditionalAction';
@@ -172,7 +172,15 @@ export default class TDOnlineMartPaymentStrategy implements PaymentStrategy {
             return this.tdOnlineMartClient;
         }
 
-        return this.tdOnlineMartScriptLoader.load();
+        const features = this.paymentIntegrationService.getState().getStoreConfigOrThrow()
+            .checkoutSettings.features;
+        const useShift4ApiHost = isExperimentEnabled(
+            features,
+            'PI-5944.tdonlinemart_shift4_api_host',
+            false,
+        );
+
+        return this.tdOnlineMartScriptLoader.load(useShift4ApiHost);
     }
 
     private getTokenOrThrow(): Promise<string> {
