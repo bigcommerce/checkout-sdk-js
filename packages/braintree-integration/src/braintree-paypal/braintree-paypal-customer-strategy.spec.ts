@@ -607,6 +607,28 @@ describe('BraintreePaypalCustomerStrategy', () => {
             await strategy.signOut();
 
             expect(paymentIntegrationService.signOutCustomer).toHaveBeenCalled();
+            expect(paymentIntegrationService.remoteCheckoutSignOut).not.toHaveBeenCalled();
+        });
+
+        it('signs out of PayPal wallet only and reloads the payment method when paid via braintreepaypal wallet', async () => {
+            jest.spyOn(paymentIntegrationService.getState(), 'getPaymentId').mockReturnValue({
+                providerId: 'braintreepaypal',
+            });
+
+            await strategy.signOut({ timeout: undefined });
+
+            expect(paymentIntegrationService.remoteCheckoutSignOut).toHaveBeenCalledWith(
+                'braintreepaypal',
+                { timeout: undefined },
+            );
+            expect(paymentIntegrationService.loadCheckout).toHaveBeenCalledWith(
+                paymentIntegrationService.getState().getCheckoutOrThrow().id,
+            );
+            expect(paymentIntegrationService.loadPaymentMethod).toHaveBeenCalledWith(
+                'braintreepaypal',
+                { timeout: undefined },
+            );
+            expect(paymentIntegrationService.signOutCustomer).not.toHaveBeenCalled();
         });
     });
 
