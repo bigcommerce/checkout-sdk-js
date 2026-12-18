@@ -112,6 +112,25 @@ describe('AmazonPayV2ButtonStrategy', () => {
             expect(onReady).toHaveBeenCalledTimes(1);
         });
 
+        it('does not fail initialization if onReady throws', async () => {
+            const onReady = jest.fn().mockImplementation(() => {
+                throw new Error('onReady failed');
+            });
+            const consoleError = jest.spyOn(console, 'error').mockImplementation(jest.fn());
+
+            jest.spyOn(amazonPayV2PaymentProcessor, 'renderAmazonPayButton').mockReturnValue(
+                document.createElement('div'),
+            );
+
+            await expect(
+                strategy.initialize({ ...checkoutButtonOptions, onReady }),
+            ).resolves.toBeUndefined();
+
+            expect(consoleError).toHaveBeenCalled();
+
+            consoleError.mockRestore();
+        });
+
         it('calls onReady after the buy now checkout config is prepared', async () => {
             checkoutButtonOptions = getAmazonPayV2CheckoutButtonOptions(Mode.BuyNowFlow);
 
