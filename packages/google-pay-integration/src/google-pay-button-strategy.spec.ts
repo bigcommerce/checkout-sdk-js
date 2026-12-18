@@ -22,6 +22,7 @@ import GooglePayGateway from './gateways/google-pay-gateway';
 import { WithGooglePayButtonInitializeOptions } from './google-pay-button-initialize-option';
 import GooglePayButtonStrategy from './google-pay-button-strategy';
 import GooglePayPaymentProcessor from './google-pay-payment-processor';
+import GooglePayPaymentStrategy from './google-pay-payment-strategy';
 import GooglePayScriptLoader from './google-pay-script-loader';
 import getCardDataResponse from './mocks/google-pay-card-data-response.mock';
 import { getGeneric } from './mocks/google-pay-payment-method.mock';
@@ -349,6 +350,50 @@ describe('GooglePayButtonStrategy', () => {
 
             expect(rejectedInitializeWidgetMock).toHaveBeenCalledTimes(1);
             expect(options.googlepaybraintree?.onError).toHaveBeenCalled();
+        });
+
+        describe('when the order is placed from the Google Pay modal', () => {
+            const paymentError = new Error('The payment failed. Please try again.');
+            const onError = jest.fn();
+
+            const clickButton = async () => {
+                const paymentStrategy = {
+                    payWithSheetResponse: jest.fn().mockRejectedValue(paymentError),
+                } as unknown as GooglePayPaymentStrategy;
+
+                buttonStrategy = new GooglePayButtonStrategy(
+                    paymentIntegrationService,
+                    processor,
+                    paymentStrategy,
+                );
+
+                prepareInitialize(
+                    createInitializeImplementationMock(
+                        eventEmitter,
+                        CallbackTriggerType.INITIALIZE,
+                        jest.fn(),
+                    ),
+                );
+
+                await buttonStrategy.initialize({
+                    ...options,
+                    googlepaybraintree: { onError, payImmediately: true },
+                });
+
+                button.click();
+
+                await new Promise((resolve) => process.nextTick(resolve));
+            };
+
+            beforeEach(() => {
+                onError.mockClear();
+            });
+
+            it('passes the original payment error to the onError callback', async () => {
+                await clickButton();
+
+                expect(onError).toHaveBeenCalledWith(paymentError);
+            });
         });
 
         it('throw a canceled error on wallet button click', async () => {

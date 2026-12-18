@@ -454,6 +454,30 @@ describe('GooglePayPaymentProcessor', () => {
         });
     });
 
+    describe('#setExternalCheckoutXhr with cartId', () => {
+        it('should send cart_id when cartId is provided', async () => {
+            await processor.setExternalCheckoutXhr('example', getCardDataResponse(), 'cart-id');
+
+            expect(requestSender.post).toHaveBeenCalledWith(
+                '/checkout.php',
+                expect.objectContaining({
+                    body: expect.objectContaining({ cart_id: 'cart-id' }),
+                }),
+            );
+        });
+
+        it('should not send cart_id when cartId is not provided', async () => {
+            await processor.setExternalCheckoutXhr('example', getCardDataResponse());
+
+            expect(requestSender.post).toHaveBeenCalledWith(
+                '/checkout.php',
+                expect.objectContaining({
+                    body: expect.not.objectContaining({ cart_id: expect.anything() }),
+                }),
+            );
+        });
+    });
+
     describe('#setExternalCheckoutForm', () => {
         it('should set external checkout', async () => {
             const setExternalCheckout = processor.setExternalCheckoutForm(

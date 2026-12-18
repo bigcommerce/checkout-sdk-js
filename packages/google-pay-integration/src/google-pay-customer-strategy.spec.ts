@@ -21,6 +21,7 @@ import GooglePayGateway from './gateways/google-pay-gateway';
 import { WithGooglePayCustomerInitializeOptions } from './google-pay-customer-initialize-options';
 import GooglePayCustomerStrategy from './google-pay-customer-strategy';
 import GooglePayPaymentProcessor from './google-pay-payment-processor';
+import GooglePayPaymentStrategy from './google-pay-payment-strategy';
 import GooglePayScriptLoader from './google-pay-script-loader';
 import getCardDataResponse from './mocks/google-pay-card-data-response.mock';
 import { getGeneric } from './mocks/google-pay-payment-method.mock';
@@ -431,6 +432,35 @@ describe('GooglePayCustomerStrategy', () => {
 
             expect(rejectedInitializeWidgetMock).toHaveBeenCalledTimes(1);
             expect(mockFn).toHaveBeenCalledWith(internalError);
+        });
+
+        it('passes the original payment error to the onError callback when the order is placed from the Google Pay modal', async () => {
+            const paymentError = new Error('The payment failed. Please try again.');
+            const onError = jest.fn();
+            const paymentStrategy = {
+                payWithSheetResponse: jest.fn().mockRejectedValue(paymentError),
+            } as unknown as GooglePayPaymentStrategy;
+
+            strategy = new GooglePayCustomerStrategy(
+                paymentIntegrationService,
+                processor,
+                paymentStrategy,
+            );
+
+            await strategy.initialize({
+                ...options,
+                googlepayworldpayaccess: {
+                    container: CONTAINER_ID,
+                    onError,
+                    payImmediately: true,
+                },
+            });
+
+            button.click();
+
+            await new Promise((resolve) => process.nextTick(resolve));
+
+            expect(onError).toHaveBeenCalledWith(paymentError);
         });
 
         it('triggers onError callback on wallet button click', async () => {

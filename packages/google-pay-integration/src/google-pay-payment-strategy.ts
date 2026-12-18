@@ -49,6 +49,7 @@ export default class GooglePayPaymentStrategy implements PaymentStrategy {
     private _isDeinitializationBlocked = false;
     private _isContainerMode = false;
     private _getFieldsValues?: () => HostedInstrument;
+    private _onPaymentMethodSelectionReset?: () => void;
 
     constructor(
         protected _paymentIntegrationService: PaymentIntegrationService,
@@ -90,6 +91,7 @@ export default class GooglePayPaymentStrategy implements PaymentStrategy {
 
         this._loadingIndicatorContainer = loadingContainerId;
         this._getFieldsValues = getFieldsValues;
+        this._onPaymentMethodSelectionReset = callbacks.onPaymentMethodSelectionReset;
 
         await this._paymentIntegrationService.loadPaymentMethod(this._getMethodId());
 
@@ -159,6 +161,10 @@ export default class GooglePayPaymentStrategy implements PaymentStrategy {
         ) {
             if (methodId) {
                 await this._invalidateStalePaymentToken(methodId);
+
+                if (this._isPlaceOrderInModalExperimentOn(methodId)) {
+                    await this._forgetCheckout(methodId);
+                }
             }
 
             throw new PaymentMethodBankDeclinedAuthenticationError();
@@ -189,11 +195,11 @@ export default class GooglePayPaymentStrategy implements PaymentStrategy {
     async payWithSheetResponse(
         methodId: keyof WithGooglePayPaymentInitializeOptions,
         response: GooglePayCardDataResponse,
-        { signOutOnFailure = false }: { signOutOnFailure?: boolean } = {},
+        { signOutOnFailure = false, cartId }: { signOutOnFailure?: boolean; cartId?: string } = {},
     ): Promise<void> {
         this._methodId = methodId;
 
-        await this._googlePayPaymentProcessor.setExternalCheckoutXhr(methodId, response);
+        await this._googlePayPaymentProcessor.setExternalCheckoutXhr(methodId, response, cartId);
 
         await this._paymentIntegrationService.loadPaymentMethod(methodId);
 
@@ -227,12 +233,17 @@ export default class GooglePayPaymentStrategy implements PaymentStrategy {
     protected async _handleSubmitPaymentFailure(error: unknown, methodId: string): Promise<void> {
         const isHandleUnsuccessful3dsCheckExperimentOn =
             this._isHandleUnsuccessful3dsCheckExperimentOn();
+        const isPlaceOrderInModalExperimentOn = this._isPlaceOrderInModalExperimentOn(methodId);
 
         try {
             await this._googlePayPaymentProcessor.processAdditionalAction(error, methodId);
         } catch (additionalActionError) {
             if (isHandleUnsuccessful3dsCheckExperimentOn) {
                 await this._invalidateStalePaymentToken(methodId);
+
+                if (isPlaceOrderInModalExperimentOn) {
+                    await this._forgetCheckout(methodId);
+                }
             }
 
             throw additionalActionError;
@@ -521,6 +532,32 @@ export default class GooglePayPaymentStrategy implements PaymentStrategy {
             // If the reload fails, the stale state will persist
             // until the next successful reload.
         }
+    }
+
+    private async _forgetCheckout(methodId: string): Promise<void> {
+        try {
+            await this._paymentIntegrationService.forgetCheckout(methodId);
+
+            const checkoutId = this._paymentIntegrationService.getState().getCheckout()?.id;
+
+            if (checkoutId) {
+                await this._paymentIntegrationService.loadCheckout(checkoutId);
+            }
+
+            this._onPaymentMethodSelectionReset?.();
+
+            await this._paymentIntegrationService.loadPaymentMethods();
+        } catch {
+            // If the reload fails, the stale state will persist
+            // until the next successful reload.
+        }
+    }
+
+    private _isPlaceOrderInModalExperimentOn(methodId: string): boolean {
+        return !!this._paymentIntegrationService
+            .getState()
+            .getPaymentMethod<GooglePayInitializationData>(methodId)?.initializationData
+            ?.isPlaceOrderInModalExperimentOn;
     }
 
     private _isHandleUnsuccessful3dsCheckExperimentOn(): boolean {

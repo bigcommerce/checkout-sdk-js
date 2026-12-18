@@ -41,6 +41,7 @@ export default class GooglePayButtonStrategy implements CheckoutButtonStrategy {
     private _buyNowInitializeOptions?: GooglePayBuyNowInitializeOptions;
     private _countryCode?: string;
     private _shouldPayImmediately = false;
+    private _placeOrderError?: Error;
     private _paymentStrategy: GooglePayPaymentStrategy;
     private _loadingIndicator: LoadingIndicator;
     private _loadingIndicatorContainer?: string;
@@ -181,6 +182,8 @@ export default class GooglePayButtonStrategy implements CheckoutButtonStrategy {
         return async (event: MouseEvent) => {
             event.preventDefault();
 
+            this._placeOrderError = undefined;
+
             try {
                 if (this._buyNowInitializeOptions) {
                     await this._createBuyNowCartOrThrow(this._buyNowInitializeOptions);
@@ -201,10 +204,13 @@ export default class GooglePayButtonStrategy implements CheckoutButtonStrategy {
                     err = new PaymentMethodFailedError(JSON.stringify(error));
                 }
 
+                // A failure of placing the order from the Google Pay modal carries a message
+                // that is meant for the shopper (e.g. "The payment failed. Please try again…").
                 onError?.(
-                    new PaymentMethodFailedError(
-                        'An error occurred while requesting your Google Pay payment details.',
-                    ),
+                    this._placeOrderError ??
+                        new PaymentMethodFailedError(
+                            'An error occurred while requesting your Google Pay payment details.',
+                        ),
                 );
 
                 throw err;
@@ -225,6 +231,10 @@ export default class GooglePayButtonStrategy implements CheckoutButtonStrategy {
         try {
             await this._processPaymentSheetResponse(response);
         } catch (error) {
+            if (this._shouldPayImmediately && error instanceof Error) {
+                this._placeOrderError = error;
+            }
+
             if (shouldSignOutGuestOnFailure) {
                 await signOutGuest(this._paymentIntegrationService);
             }
@@ -256,6 +266,9 @@ export default class GooglePayButtonStrategy implements CheckoutButtonStrategy {
         if (this._shouldPayImmediately) {
             await this._paymentStrategy.payWithSheetResponse(this._getMethodOrThrow(), response, {
                 signOutOnFailure: true,
+                // The payment strategy has its own payment processor for some gateways (e.g. Adyen),
+                // which does not know about the buy now cart, so it is passed explicitly
+                cartId: this._buyNowCart?.id,
             });
 
             return;
