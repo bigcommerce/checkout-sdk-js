@@ -19,7 +19,6 @@ import {
     PayPalButtons,
     PayPalButtonsOptions,
     PayPalInitializationData,
-    PayPalIntegrationService,
     PayPalMessagesSdk,
     PayPalSdkScriptLoader,
 } from '@bigcommerce/checkout-sdk/paypal-utils';
@@ -38,10 +37,8 @@ export default class BigCommercePaymentsPayLaterPaymentStrategy implements Payme
 
     constructor(
         private paymentIntegrationService: PaymentIntegrationService,
-        private paypalIntegrationService: PayPalIntegrationService,
         private loadingIndicator: LoadingIndicator,
         private paypalSdkScriptLoader: PayPalSdkScriptLoader,
-        // PAYPAL-7373: loads the SDK in the currency the shopper chose to pay in
         private bigCommercePaymentsIntegrationService: BigCommercePaymentsIntegrationService,
     ) {}
 
@@ -124,7 +121,10 @@ export default class BigCommercePaymentsPayLaterPaymentStrategy implements Payme
         }
 
         await this.paymentIntegrationService.submitOrder(order, options);
-        await this.paypalIntegrationService.submitPayment(payment.methodId, this.orderId);
+        await this.bigCommercePaymentsIntegrationService.submitPayment(
+            payment.methodId,
+            this.orderId,
+        );
     }
 
     finalize(): Promise<void> {
@@ -174,11 +174,13 @@ export default class BigCommercePaymentsPayLaterPaymentStrategy implements Payme
 
             const buttonOptions: PayPalButtonsOptions = {
                 fundingSource,
-                style: this.paypalIntegrationService.getValidButtonStyle(
+                style: this.bigCommercePaymentsIntegrationService.getValidButtonStyle(
                     checkoutPaymentButtonStyles,
                 ),
                 createOrder: () =>
-                    this.paypalIntegrationService.createOrder('bigcommerce_payments_paylater'),
+                    this.bigCommercePaymentsIntegrationService.createOrder(
+                        'bigcommerce_payments_paylater',
+                    ),
                 onClick: (_, actions) => this.handleClick(actions, onValidate),
                 onApprove: (data) => this.handleApprove(data, submitForm),
                 onCancel: () => this.toggleLoadingIndicator(false),

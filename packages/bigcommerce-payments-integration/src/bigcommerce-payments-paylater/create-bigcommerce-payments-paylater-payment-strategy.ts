@@ -3,7 +3,6 @@ import {
     toResolvableModule,
 } from '@bigcommerce/checkout-sdk/payment-integration-api';
 import {
-    createPayPalIntegrationService,
     createPayPalSdkScriptLoader,
     LOADING_INDICATOR_STYLES,
 } from '@bigcommerce/checkout-sdk/paypal-utils';
@@ -18,7 +17,6 @@ const createBigCommercePaymentsPayLaterPaymentStrategy: PaymentStrategyFactory<
 > = (paymentIntegrationService) =>
     new BigCommercePaymentsPayLaterPaymentStrategy(
         paymentIntegrationService,
-        createPayPalIntegrationService(paymentIntegrationService),
         new LoadingIndicator({
             containerStyles: LOADING_INDICATOR_STYLES,
         }),
