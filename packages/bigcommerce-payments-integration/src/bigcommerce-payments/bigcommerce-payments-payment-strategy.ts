@@ -26,7 +26,6 @@ import {
     PayPalButtons,
     PayPalButtonsOptions,
     PayPalInitializationData,
-    PayPalIntegrationService,
     PayPalMessagesSdk,
     PayPalSdkScriptLoader,
 } from '@bigcommerce/checkout-sdk/paypal-utils';
@@ -47,10 +46,8 @@ export default class BigCommercePaymentsPaymentStrategy implements PaymentStrate
 
     constructor(
         private paymentIntegrationService: PaymentIntegrationService,
-        private paypalIntegrationService: PayPalIntegrationService,
         private paypalSdkScriptLoader: PayPalSdkScriptLoader,
         private loadingIndicator: LoadingIndicator,
-        // PAYPAL-7373: loads the SDK in the currency the shopper chose to pay in
         private bigCommercePaymentsIntegrationService: BigCommercePaymentsIntegrationService,
     ) {}
 
@@ -292,7 +289,9 @@ export default class BigCommercePaymentsPaymentStrategy implements PaymentStrate
 
         const buttonOptions: PayPalButtonsOptions = {
             fundingSource: paypalSdk.FUNDING.PAYPAL,
-            style: this.paypalIntegrationService.getValidButtonStyle(checkoutPaymentButtonStyles),
+            style: this.bigCommercePaymentsIntegrationService.getValidButtonStyle(
+                checkoutPaymentButtonStyles,
+            ),
             createOrder: () => this.createOrder(),
             onClick: (_, actions) => this.handleClick(actions, onValidate),
             onApprove: (data) => this.handleApprove(data, submitForm),
@@ -353,9 +352,12 @@ export default class BigCommercePaymentsPaymentStrategy implements PaymentStrate
     private async createOrder(): Promise<string> {
         const fieldsValues = this.getFieldsValues();
 
-        return this.paypalIntegrationService.createOrder('bigcommerce_paymentscheckout', {
-            shouldSaveInstrument: fieldsValues?.shouldSaveInstrument || false,
-        });
+        return this.bigCommercePaymentsIntegrationService.createOrder(
+            'bigcommerce_paymentscheckout',
+            {
+                shouldSaveInstrument: fieldsValues?.shouldSaveInstrument || false,
+            },
+        );
     }
 
     /**
