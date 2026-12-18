@@ -460,6 +460,27 @@ describe('StripeLinkV2ButtonStrategy', () => {
             expect(stripeocsOnReady).toHaveBeenCalledTimes(1);
         });
 
+        it('calls the other onReady callback if one of them throws', async () => {
+            const onReady = jest.fn();
+            const stripeocsOnReady = jest.fn().mockImplementation(() => {
+                throw new Error('onReady failed');
+            });
+            const consoleError = jest.spyOn(console, 'error').mockImplementation(jest.fn());
+
+            await strategy.initialize({
+                ...initialiseOptions,
+                onReady,
+                stripeocs: { ...initialiseOptions.stripeocs, onReady: stripeocsOnReady },
+            });
+
+            expect(() => stripeEventEmitter.emit(StripeElementEvent.READY)).not.toThrow();
+
+            expect(onReady).toHaveBeenCalledTimes(1);
+            expect(consoleError).toHaveBeenCalled();
+
+            consoleError.mockRestore();
+        });
+
         it('does not fail when onReady is not provided', async () => {
             await strategy.initialize(initialiseOptions);
 

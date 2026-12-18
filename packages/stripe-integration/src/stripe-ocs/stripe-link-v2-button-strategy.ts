@@ -111,10 +111,11 @@ export default class StripeLinkV2ButtonStrategy implements CheckoutButtonStrateg
         this._onReady =
             onReady || onButtonReady
                 ? () => {
-                      onReady?.();
+                      // Each callback is isolated, so a failing one does not block the other
+                      this._runReadyCallback(onReady);
 
-                      if (onButtonReady && onButtonReady !== onReady) {
-                          onButtonReady();
+                      if (onButtonReady !== onReady) {
+                          this._runReadyCallback(onButtonReady);
                       }
                   }
                 : undefined;
@@ -265,6 +266,15 @@ export default class StripeLinkV2ButtonStrategy implements CheckoutButtonStrateg
 
         this._linkV2Element = linkV2Element;
         this._linkV2Element.mount(`#${container}`);
+    }
+
+    private _runReadyCallback(callback?: () => void): void {
+        try {
+            callback?.();
+        } catch (error) {
+            // An error thrown by the caller's callback must not break the Stripe element events
+            console.error('onReady callback failed:', error);
+        }
     }
 
     /** Events * */

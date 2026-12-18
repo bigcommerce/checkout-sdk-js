@@ -83,7 +83,12 @@ export default class AmazonPayV2ButtonStrategy implements CheckoutButtonStrategy
         }
 
         if (renderedButton) {
-            onReady?.();
+            try {
+                onReady?.();
+            } catch (error) {
+                // An error thrown by the caller's callback must not fail an already rendered button
+                console.error('onReady callback failed:', error);
+            }
         }
     }
 
