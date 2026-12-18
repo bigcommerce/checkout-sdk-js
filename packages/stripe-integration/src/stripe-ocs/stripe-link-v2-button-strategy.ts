@@ -84,7 +84,7 @@ export default class StripeLinkV2ButtonStrategy implements CheckoutButtonStrateg
     async initialize(
         options: CheckoutButtonInitializeOptions & WithStripeOCSCustomerInitializeOptions,
     ): Promise<void> {
-        const { stripeocs, containerId } = options || {};
+        const { stripeocs, containerId, onReady: onButtonReady } = options || {};
 
         if (!stripeocs || !containerId) {
             throw new NotInitializedError(NotInitializedErrorType.PaymentNotInitialized);
@@ -108,7 +108,17 @@ export default class StripeLinkV2ButtonStrategy implements CheckoutButtonStrateg
         this._loadingIndicatorContainer = loadingContainerId;
 
         this._onComplete = onComplete;
-        this._onReady = onReady;
+        this._onReady =
+            onReady || onButtonReady
+                ? () => {
+                      // Each callback is isolated, so a failing one does not block the other
+                      this._runReadyCallback(onReady);
+
+                      if (onButtonReady !== onReady) {
+                          this._runReadyCallback(onButtonReady);
+                      }
+                  }
+                : undefined;
         this._filterAvailableShippingOptions = filterAvailableShippingOptions;
 
         if (!isStripePaymentMethodLike(paymentMethod)) {
@@ -256,6 +266,15 @@ export default class StripeLinkV2ButtonStrategy implements CheckoutButtonStrateg
 
         this._linkV2Element = linkV2Element;
         this._linkV2Element.mount(`#${container}`);
+    }
+
+    private _runReadyCallback(callback?: () => void): void {
+        try {
+            callback?.();
+        } catch (error) {
+            // An error thrown by the caller's callback must not break the Stripe element events
+            console.error('onReady callback failed:', error);
+        }
     }
 
     /** Events * */

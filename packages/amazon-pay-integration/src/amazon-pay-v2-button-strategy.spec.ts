@@ -100,6 +100,79 @@ describe('AmazonPayV2ButtonStrategy', () => {
             expect(paymentIntegrationService.loadDefaultCheckout).not.toHaveBeenCalled();
         });
 
+        it('calls onReady once the button is rendered', async () => {
+            const onReady = jest.fn();
+
+            jest.spyOn(amazonPayV2PaymentProcessor, 'renderAmazonPayButton').mockReturnValue(
+                document.createElement('div'),
+            );
+
+            await strategy.initialize({ ...checkoutButtonOptions, onReady });
+
+            expect(onReady).toHaveBeenCalledTimes(1);
+        });
+
+        it('does not fail initialization if onReady throws', async () => {
+            const onReady = jest.fn().mockImplementation(() => {
+                throw new Error('onReady failed');
+            });
+            const consoleError = jest.spyOn(console, 'error').mockImplementation(jest.fn());
+
+            jest.spyOn(amazonPayV2PaymentProcessor, 'renderAmazonPayButton').mockReturnValue(
+                document.createElement('div'),
+            );
+
+            await expect(
+                strategy.initialize({ ...checkoutButtonOptions, onReady }),
+            ).resolves.toBeUndefined();
+
+            expect(consoleError).toHaveBeenCalled();
+
+            consoleError.mockRestore();
+        });
+
+        it('calls onReady after the buy now checkout config is prepared', async () => {
+            checkoutButtonOptions = getAmazonPayV2CheckoutButtonOptions(Mode.BuyNowFlow);
+
+            const onReady = jest.fn();
+
+            jest.spyOn(amazonPayV2PaymentProcessor, 'renderAmazonPayButton').mockReturnValue(
+                document.createElement('div'),
+            );
+
+            await strategy.initialize({ ...checkoutButtonOptions, onReady });
+
+            const prepareMock =
+                amazonPayV2PaymentProcessor.prepareCheckoutWithCreationRequestConfig as jest.Mock;
+
+            expect(onReady).toHaveBeenCalledTimes(1);
+            expect(prepareMock.mock.invocationCallOrder[0]).toBeLessThan(
+                onReady.mock.invocationCallOrder[0],
+            );
+        });
+
+        it('does not call onReady if the button container is not found', async () => {
+            const onReady = jest.fn();
+
+            jest.spyOn(amazonPayV2PaymentProcessor, 'renderAmazonPayButton').mockReturnValue(
+                undefined,
+            );
+
+            await strategy.initialize({ ...checkoutButtonOptions, onReady });
+
+            expect(onReady).not.toHaveBeenCalled();
+        });
+
+        it('does not call onReady if initialization fails', async () => {
+            const onReady = jest.fn();
+
+            await expect(
+                strategy.initialize({ ...checkoutButtonOptions, methodId: '', onReady }),
+            ).rejects.toThrow();
+
+            expect(onReady).not.toHaveBeenCalled();
+        });
+
         it('should render the button', async () => {
             await strategy.initialize(checkoutButtonOptions);
 

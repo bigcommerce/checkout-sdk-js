@@ -143,13 +143,25 @@ export default class GooglePayButtonStrategy implements CheckoutButtonStrategy {
             );
         }
 
-        this._paymentButton =
-            this._paymentButton ??
-            this._googlePayPaymentProcessor.addPaymentButton(options.containerId, {
-                buttonColor: buttonColor ?? 'default',
-                buttonType: buttonType ?? 'plain',
-                onClick: this._handleClick(onError),
-            });
+        if (!this._paymentButton) {
+            this._paymentButton = this._googlePayPaymentProcessor.addPaymentButton(
+                options.containerId,
+                {
+                    buttonColor: buttonColor ?? 'default',
+                    buttonType: buttonType ?? 'plain',
+                    onClick: this._handleClick(onError),
+                },
+            );
+
+            if (this._paymentButton) {
+                try {
+                    options.onReady?.();
+                } catch (error) {
+                    // An error thrown by the caller's callback must not fail an already rendered button
+                    console.error('onReady callback failed:', error);
+                }
+            }
+        }
     }
 
     deinitialize(): Promise<void> {
