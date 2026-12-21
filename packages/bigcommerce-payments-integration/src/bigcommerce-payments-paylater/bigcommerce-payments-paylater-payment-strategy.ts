@@ -19,12 +19,11 @@ import {
     PayPalButtons,
     PayPalButtonsOptions,
     PayPalInitializationData,
+    PayPalIntegrationService,
     PayPalMessagesSdk,
     PayPalSdkScriptLoader,
 } from '@bigcommerce/checkout-sdk/paypal-utils';
 import { LoadingIndicator } from '@bigcommerce/checkout-sdk/ui';
-
-import BigCommercePaymentsIntegrationService from '../bigcommerce-payments-integration-service';
 
 import BigCommercePaymentsPayLaterPaymentInitializeOptions, {
     WithBigCommercePaymentsPayLaterPaymentInitializeOptions,
@@ -37,9 +36,9 @@ export default class BigCommercePaymentsPayLaterPaymentStrategy implements Payme
 
     constructor(
         private paymentIntegrationService: PaymentIntegrationService,
+        private paypalIntegrationService: PayPalIntegrationService,
         private loadingIndicator: LoadingIndicator,
         private paypalSdkScriptLoader: PayPalSdkScriptLoader,
-        private bigCommercePaymentsIntegrationService: BigCommercePaymentsIntegrationService,
     ) {}
 
     async initialize(
@@ -102,7 +101,7 @@ export default class BigCommercePaymentsPayLaterPaymentStrategy implements Payme
             return;
         }
 
-        await this.bigCommercePaymentsIntegrationService.loadPayPalSdk(methodId);
+        await this.paypalIntegrationService.loadPayPalSdk(methodId);
 
         this.loadingIndicatorContainer = container?.split('#')[1];
 
@@ -121,10 +120,7 @@ export default class BigCommercePaymentsPayLaterPaymentStrategy implements Payme
         }
 
         await this.paymentIntegrationService.submitOrder(order, options);
-        await this.bigCommercePaymentsIntegrationService.submitPayment(
-            payment.methodId,
-            this.orderId,
-        );
+        await this.paypalIntegrationService.submitPayment(payment.methodId, this.orderId);
     }
 
     finalize(): Promise<void> {
@@ -154,7 +150,7 @@ export default class BigCommercePaymentsPayLaterPaymentStrategy implements Payme
             );
         }
 
-        const bigCommerceSdk = this.bigCommercePaymentsIntegrationService.getPayPalSdkOrThrow();
+        const bigCommerceSdk = this.paypalIntegrationService.getPayPalSdkOrThrow();
 
         const state = this.paymentIntegrationService.getState();
         const paymentMethod = state.getPaymentMethodOrThrow<PayPalInitializationData>(methodId);
@@ -174,13 +170,11 @@ export default class BigCommercePaymentsPayLaterPaymentStrategy implements Payme
 
             const buttonOptions: PayPalButtonsOptions = {
                 fundingSource,
-                style: this.bigCommercePaymentsIntegrationService.getValidButtonStyle(
+                style: this.paypalIntegrationService.getValidButtonStyle(
                     checkoutPaymentButtonStyles,
                 ),
                 createOrder: () =>
-                    this.bigCommercePaymentsIntegrationService.createOrder(
-                        'bigcommerce_payments_paylater',
-                    ),
+                    this.paypalIntegrationService.createOrder('bigcommerce_payments_paylater'),
                 onClick: (_, actions) => this.handleClick(actions, onValidate),
                 onApprove: (data) => this.handleApprove(data, submitForm),
                 onCancel: () => this.toggleLoadingIndicator(false),

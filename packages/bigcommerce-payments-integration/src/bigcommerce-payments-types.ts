@@ -272,7 +272,7 @@ export interface BigCommercePaymentsInitializationData {
 }
 
 /**
- * The currency the shopper can pay in at checkout, at PayPal's FX rate (PAYPAL-7373).
+ * The currency the shopper can pay in at checkout, at PayPal's FX rate.
  * The cart stays in the store currency; only the PayPal order is charged in this currency.
  */
 export interface BigCommercePaymentsShopperCurrencyOffer {

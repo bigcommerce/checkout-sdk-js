@@ -95,6 +95,7 @@ describe('BigCommercePaymentsScriptLoader', () => {
     });
 
     describe('when the shopper switches currency', () => {
+        // Loaded SDKs are cached across tests by URL: each test uses currencies no other test loads
         it('loads the SDK again in the new currency', async () => {
             const usdSdk = getPayPalSDKMock();
             const plnSdk = getPayPalSDKMock();
@@ -168,7 +169,6 @@ describe('BigCommercePaymentsScriptLoader', () => {
 
             await paypalLoader.getPayPalSDK(paymentMethod, 'USD');
 
-            // Loaded SDKs are cached across tests by URL: use a currency no other test loads
             await expect(paypalLoader.getPayPalSDK(paymentMethod, 'CHF')).rejects.toBeInstanceOf(
                 PaymentMethodClientUnavailableError,
             );
@@ -182,7 +182,6 @@ describe('BigCommercePaymentsScriptLoader', () => {
 
             (window as BigCommercePaymentsHostWindow).bigCommercePaymentsPayPalSDK = otherLoaderSdk;
 
-            // Loaded SDKs are cached across tests by URL: use a currency no other test loads
             expect(await paypalLoader.getPayPalSDK(paymentMethod, 'NOK')).toBe(paypalSdk);
             expect(loader.loadScript).toHaveBeenCalledTimes(1);
         });
@@ -213,7 +212,6 @@ describe('BigCommercePaymentsScriptLoader', () => {
             const hostWindow: BigCommercePaymentsHostWindow = window;
             const settle = () => new Promise((resolve) => process.nextTick(resolve));
 
-            // Loaded SDKs are cached across tests by URL: these tests use currencies no other test loads
             const loadSdkFor = async (currencyCode: string): Promise<PayPalSDK> => {
                 const sdk = getPayPalSDKMock();
 

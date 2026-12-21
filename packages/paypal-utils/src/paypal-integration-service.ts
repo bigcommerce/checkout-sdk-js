@@ -9,6 +9,7 @@ import {
     MissingDataError,
     MissingDataErrorType,
     PaymentIntegrationService,
+    PaymentMethod,
     PaymentMethodClientUnavailableError,
     RequestError,
     RequestOptions,
@@ -30,6 +31,7 @@ import {
     StyleButtonLabel,
     StyleButtonShape,
 } from './paypal-types';
+import { isBigCommercePaymentsMethod } from './utils';
 
 export default class PayPalIntegrationService {
     private paypalSdk?: PayPalSDK;
@@ -53,8 +55,11 @@ export default class PayPalIntegrationService {
         forceLoad?: boolean,
     ): Promise<PayPalSDK | undefined> {
         const state = this.paymentIntegrationService.getState();
-        const currencyCode = providedCurrencyCode || state.getCartOrThrow().currency.code;
         const paymentMethod = state.getPaymentMethodOrThrow<PayPalInitializationData>(methodId);
+        const currencyCode =
+            providedCurrencyCode ||
+            this.getSelectedShopperCurrency(paymentMethod) ||
+            state.getCartOrThrow().currency.code;
         const storeLanguage = state.getLocale();
 
         this.paypalSdk = await this.paypalSdkLoader.getPayPalSDK(
@@ -361,5 +366,17 @@ export default class PayPalIntegrationService {
             // For now this is a temporary solution, further removeElement method will be removed
             element.style.display = 'none';
         }
+    }
+
+    private getSelectedShopperCurrency(
+        paymentMethod: PaymentMethod<PayPalInitializationData>,
+    ): string | undefined {
+        const shopperCurrencyOffer = paymentMethod.initializationData?.shopperCurrencyOffer;
+
+        if (!isBigCommercePaymentsMethod(paymentMethod.id) || !shopperCurrencyOffer?.isSelected) {
+            return undefined;
+        }
+
+        return shopperCurrencyOffer.currency;
     }
 }
