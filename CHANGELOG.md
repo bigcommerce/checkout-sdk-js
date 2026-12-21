@@ -2,6 +2,13 @@
 
 All notable changes to this project will be documented in this file. See [standard-version](https://github.com/conventional-changelog/standard-version) for commit guidelines.
 
+### [1.1016.2](https://github.com/bigcommerce/checkout-sdk-js/compare/v1.1016.1...v1.1016.2) (2026-12-21)
+
+
+### Bug Fixes
+
+* **payment:** PI-5992 [AdyenV3] make CVV input accept 4 digits for stored Amex cards ([#3534](https://github.com/bigcommerce/checkout-sdk-js/issues/3534)) ([161c311](https://github.com/bigcommerce/checkout-sdk-js/commit/161c311f25a5927d20dcdd018ea1e4ec70385af4))
+
 ### [1.1016.1](https://github.com/bigcommerce/checkout-sdk-js/compare/v1.1016.0...v1.1016.1) (2026-12-21)
 
 ## [1.1016.0](https://github.com/bigcommerce/checkout-sdk-js/compare/v1.1015.1...v1.1016.0) (2026-12-17)
