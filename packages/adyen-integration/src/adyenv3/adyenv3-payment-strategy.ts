@@ -532,7 +532,13 @@ export default class Adyenv3PaymentStrategy implements PaymentStrategy {
                               adyenv3.validateCardFields(validateState),
                       }),
                 ...(this.isAdyenSdkUpgradeEnabled && adyenv3.cardVerificationBrand
-                    ? { brands: [adyenv3.cardVerificationBrand] }
+                    ? {
+                          brands: [
+                              adyenv3.cardVerificationBrand === 'american_express'
+                                  ? 'amex'
+                                  : adyenv3.cardVerificationBrand,
+                          ],
+                      }
                     : {}),
             },
         );
