@@ -81,6 +81,7 @@ export default class BlueSnapDirectHostedForm {
         paymentFieldsToken: string,
         { form: { fields, ...callbacksAndStyles } }: CreditCardPaymentInitializeOptions,
         enable3DS = false,
+        enterpriseId?: string,
     ): Promise<void> {
         const blueSnapSdk = this._getBlueSnapSdk();
 
@@ -112,6 +113,7 @@ export default class BlueSnapDirectHostedForm {
                 resolve,
                 enable3DS,
                 session,
+                enterpriseId,
             );
 
             blueSnapSdk.hostedPaymentFieldsCreate(options);
@@ -200,6 +202,7 @@ export default class BlueSnapDirectHostedForm {
         resolve: () => void,
         enable3DS: boolean,
         session: AttachSession,
+        enterpriseId?: string,
     ): HostedPaymentFieldsOptions {
         return {
             token,
@@ -221,6 +224,7 @@ export default class BlueSnapDirectHostedForm {
             }),
             ...(styles && { style: this._mapStyles(styles) }),
             '3DS': enable3DS,
+            ...(enterpriseId && { enterpriseId }),
         };
     }
 

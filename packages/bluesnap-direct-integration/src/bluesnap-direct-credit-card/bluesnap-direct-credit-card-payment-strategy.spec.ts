@@ -162,6 +162,26 @@ describe('BlueSnapDirectCreditCardPaymentStrategy', () => {
                 'pfToken',
                 options.creditCard,
                 undefined,
+                undefined,
+            );
+        });
+
+        it('should pass enterpriseId from initialization data to the hosted form', async () => {
+            jest.spyOn(
+                paymentIntegrationService.getState(),
+                'getPaymentMethodOrThrow',
+            ).mockReturnValue({
+                ...getBlueSnapDirect(),
+                initializationData: { enterpriseId: '650947181750627' },
+            });
+
+            await strategy.initialize(options);
+
+            expect(hostedForm.attach).toHaveBeenCalledWith(
+                'pfToken',
+                options.creditCard,
+                undefined,
+                '650947181750627',
             );
         });
 
@@ -171,6 +191,7 @@ describe('BlueSnapDirectCreditCardPaymentStrategy', () => {
             expect(hostedForm.attach).toHaveBeenCalledWith(
                 'pfToken',
                 optionsCardValidation.creditCard,
+                undefined,
                 undefined,
             );
         });
@@ -197,7 +218,12 @@ describe('BlueSnapDirectCreditCardPaymentStrategy', () => {
 
             await initialize();
 
-            expect(hostedForm.attach).toHaveBeenCalledWith('pfToken', options.creditCard, true);
+            expect(hostedForm.attach).toHaveBeenCalledWith(
+                'pfToken',
+                options.creditCard,
+                true,
+                undefined,
+            );
         });
 
         describe('should fail if...', () => {
