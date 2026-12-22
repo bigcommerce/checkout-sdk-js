@@ -82,7 +82,7 @@ export default class ApplePayButtonStrategy implements CheckoutButtonStrategy {
     async initialize(
         options: CheckoutButtonInitializeOptions & WithApplePayButtonInitializeOptions,
     ): Promise<void> {
-        const { methodId, containerId, applepay } = options;
+        const { methodId, containerId, applepay, onReady } = options;
 
         if (!methodId || !applepay) {
             throw new MissingDataError(MissingDataErrorType.MissingPaymentMethod);
@@ -131,6 +131,13 @@ export default class ApplePayButtonStrategy implements CheckoutButtonStrategy {
             this._paymentMethod.initializationData?.styleOption,
         );
         this._applePayButton.addEventListener('click', this._handleWalletButtonClick.bind(this));
+
+        try {
+            onReady?.();
+        } catch (error) {
+            // An error thrown by the caller's callback must not fail an already rendered button
+            console.error('onReady callback failed:', error);
+        }
 
         return Promise.resolve();
     }
