@@ -44,6 +44,7 @@ export {
     type StripeCheckoutSession,
     type StripeCheckoutSessionActionResult,
     type StripeCheckoutSessionActions,
+    type StripeCheckoutSessionElementOptions,
     type StripeCheckoutSessionConfirmationError,
     type StripeCheckoutSessionShippingOption,
     type StripeValidateElementsError,

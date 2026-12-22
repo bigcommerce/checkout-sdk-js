@@ -1,4 +1,5 @@
 import { ScriptLoader } from '@bigcommerce/script-loader';
+import { isEqual } from 'lodash';
 
 import { PaymentMethodClientUnavailableError } from '@bigcommerce/checkout-sdk/payment-integration-api';
 
@@ -12,6 +13,12 @@ import {
     StripeInitializationData,
     StripeJsVersion,
 } from './stripe';
+
+// Fonts can only be set when Checkout is initialized (unlike appearance, which can be
+// changed later), so we remember which fonts each instance was created with.
+const checkoutInstanceFonts = new WeakMap<StripeCheckoutInstance, StripeInitFonts>();
+
+type StripeInitFonts = NonNullable<StripeInitCheckoutOptions['elementsOptions']>['fonts'];
 
 export default class StripeScriptLoader {
     constructor(
@@ -78,13 +85,30 @@ export default class StripeScriptLoader {
         stripeClient: StripeClient,
         options: StripeInitCheckoutOptions,
     ): Promise<StripeCheckoutInstance> {
+        const fonts = options.elementsOptions?.fonts;
         let stripeCheckout = await this.getStoredStripeCheckout(options);
+
+        if (
+            stripeCheckout &&
+            fonts?.length &&
+            !isEqual(checkoutInstanceFonts.get(stripeCheckout), fonts)
+        ) {
+            stripeCheckout = undefined;
+        }
 
         if (!stripeCheckout) {
             stripeCheckout = await stripeClient.initCheckout(options);
 
+            checkoutInstanceFonts.set(stripeCheckout, fonts);
+
             Object.assign(this.stripeWindow, { bcStripeCheckout: stripeCheckout });
         } else {
+            const appearance = options.elementsOptions?.appearance;
+
+            if (appearance) {
+                stripeCheckout.changeAppearance?.(appearance);
+            }
+
             const { actions } = await stripeCheckout.loadActions();
 
             await actions?.runServerUpdate(() => Promise.resolve());

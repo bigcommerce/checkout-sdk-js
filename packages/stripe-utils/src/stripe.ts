@@ -567,6 +567,7 @@ export interface StripeCheckoutInstance {
         options?: StripeCheckoutExpressCheckoutElementOptions,
     ): StripeCheckoutExpressCheckoutElement;
     getExpressCheckoutElement(): StripeCheckoutExpressCheckoutElement | null;
+    changeAppearance?(appearance: StripeAppearanceOptions): void;
 }
 
 export type StripeCheckoutExpressCheckoutElementOptions = Pick<

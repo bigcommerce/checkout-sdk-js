@@ -229,6 +229,57 @@ describe('StripePayScriptLoader', () => {
             expect(initCheckoutMock).toHaveBeenCalledWith({ clientSecret: 'session_id_secret_id' });
         });
 
+        it('applies new appearance to an existing checkout instance', async () => {
+            const changeAppearance = jest.fn();
+            const checkoutInstance = {
+                ...getStripeCheckoutInstanceMock(),
+                changeAppearance,
+                loadActions: () =>
+                    Promise.resolve({
+                        type: StripeLoadActionsResultType.SUCCESS,
+                        actions: {
+                            updateEmail: jest.fn(),
+                            getSession: getSessionMock,
+                            confirm: jest.fn(),
+                            runServerUpdate: runServerUpdateMock,
+                        },
+                    }),
+            };
+
+            initCheckoutMock.mockResolvedValue(checkoutInstance);
+
+            await stripeScriptLoader.getStripeCheckout(stripeJsMock, checkoutSessionOptions);
+
+            expect(changeAppearance).not.toHaveBeenCalled();
+
+            const appearance = { theme: 'night' as const };
+
+            await stripeScriptLoader.getStripeCheckout(stripeJsMock, {
+                ...checkoutSessionOptions,
+                elementsOptions: { appearance },
+            });
+
+            expect(initCheckoutMock).toHaveBeenCalledTimes(1);
+            expect(changeAppearance).toHaveBeenCalledWith(appearance);
+        });
+
+        it('reinitializes stripe checkout if the existing instance was created without requested fonts', async () => {
+            const fonts = [{ cssSrc: 'https://fonts.example.com/font.css' }];
+
+            await stripeScriptLoader.getStripeCheckout(stripeJsMock, checkoutSessionOptions);
+            await stripeScriptLoader.getStripeCheckout(stripeJsMock, {
+                ...checkoutSessionOptions,
+                elementsOptions: { fonts },
+            });
+            await stripeScriptLoader.getStripeCheckout(stripeJsMock, {
+                ...checkoutSessionOptions,
+                elementsOptions: { fonts },
+            });
+            await stripeScriptLoader.getStripeCheckout(stripeJsMock, checkoutSessionOptions);
+
+            expect(initCheckoutMock).toHaveBeenCalledTimes(2);
+        });
+
         it('runs checkout session server update only when an existing session is reused', async () => {
             await stripeScriptLoader.getStripeCheckout(stripeJsMock, checkoutSessionOptions);
 
