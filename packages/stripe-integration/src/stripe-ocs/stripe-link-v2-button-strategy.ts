@@ -23,6 +23,7 @@ import {
     StripeCheckoutExpressCheckoutElement,
     StripeCheckoutInstance,
     StripeCheckoutSessionActions,
+    StripeCheckoutSessionElementOptions,
     StripeCheckoutShippingAddressChangeEvent,
     StripeCheckoutShippingChangeResult,
     StripeCheckoutShippingChangeResultType,
@@ -100,6 +101,8 @@ export default class StripeLinkV2ButtonStrategy implements CheckoutButtonStrateg
         const {
             loadingContainerId,
             buttonHeight,
+            appearance,
+            fonts,
             onComplete,
             onReady,
             filterAvailableShippingOptions,
@@ -150,6 +153,7 @@ export default class StripeLinkV2ButtonStrategy implements CheckoutButtonStrateg
                 clientToken,
                 initializationData,
                 buttonHeight,
+                { appearance, fonts },
             );
         } else {
             await this._mountExpressCheckoutElement(
@@ -237,9 +241,11 @@ export default class StripeLinkV2ButtonStrategy implements CheckoutButtonStrateg
         clientToken: string,
         initializationData: Record<string, any>,
         buttonHeight = 40,
+        elementsOptions?: StripeCheckoutSessionElementOptions,
     ) {
         this._stripeCheckout = await this.scriptLoader.getStripeCheckout(stripeClient, {
             clientSecret: clientToken,
+            ...(elementsOptions ? { elementsOptions } : {}),
             adaptivePricing: {
                 allowed: !!initializationData?.adaptivePricingEnabled,
             },

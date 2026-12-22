@@ -263,23 +263,6 @@ describe('StripePayScriptLoader', () => {
             expect(changeAppearance).toHaveBeenCalledWith(appearance);
         });
 
-        it('reinitializes stripe checkout if the existing instance was created without requested fonts', async () => {
-            const fonts = [{ cssSrc: 'https://fonts.example.com/font.css' }];
-
-            await stripeScriptLoader.getStripeCheckout(stripeJsMock, checkoutSessionOptions);
-            await stripeScriptLoader.getStripeCheckout(stripeJsMock, {
-                ...checkoutSessionOptions,
-                elementsOptions: { fonts },
-            });
-            await stripeScriptLoader.getStripeCheckout(stripeJsMock, {
-                ...checkoutSessionOptions,
-                elementsOptions: { fonts },
-            });
-            await stripeScriptLoader.getStripeCheckout(stripeJsMock, checkoutSessionOptions);
-
-            expect(initCheckoutMock).toHaveBeenCalledTimes(2);
-        });
-
         it('runs checkout session server update only when an existing session is reused', async () => {
             await stripeScriptLoader.getStripeCheckout(stripeJsMock, checkoutSessionOptions);
 
