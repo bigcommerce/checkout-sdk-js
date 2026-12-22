@@ -2,6 +2,13 @@
 
 All notable changes to this project will be documented in this file. See [standard-version](https://github.com/conventional-changelog/standard-version) for commit guidelines.
 
+## [1.1017.0](https://github.com/bigcommerce/checkout-sdk-js/compare/v1.1016.2...v1.1017.0) (2026-12-22)
+
+
+### Features
+
+* **payment:** STRIPE-1858 add common onReady option to checkout button initialize options ([07f8ce2](https://github.com/bigcommerce/checkout-sdk-js/commit/07f8ce223d9cec6c32255031e3b56158d17614b3))
+
 ### [1.1016.2](https://github.com/bigcommerce/checkout-sdk-js/compare/v1.1016.1...v1.1016.2) (2026-12-21)
 
 
