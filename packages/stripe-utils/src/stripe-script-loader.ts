@@ -85,6 +85,12 @@ export default class StripeScriptLoader {
 
             Object.assign(this.stripeWindow, { bcStripeCheckout: stripeCheckout });
         } else {
+            const appearance = options.elementsOptions?.appearance;
+
+            if (appearance) {
+                stripeCheckout.changeAppearance?.(appearance);
+            }
+
             const { actions } = await stripeCheckout.loadActions();
 
             await actions?.runServerUpdate(() => Promise.resolve());

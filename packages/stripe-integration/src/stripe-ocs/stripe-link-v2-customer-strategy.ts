@@ -24,6 +24,7 @@ import {
     StripeCheckoutExpressCheckoutElement,
     StripeCheckoutInstance,
     StripeCheckoutSessionActions,
+    StripeCheckoutSessionElementOptions,
     StripeCheckoutShippingAddressChangeEvent,
     StripeCheckoutShippingChangeResult,
     StripeCheckoutShippingChangeResultType,
@@ -103,6 +104,8 @@ export default class StripeLinkV2CustomerStrategy implements CustomerStrategy {
         const {
             loadingContainerId,
             buttonHeight,
+            appearance,
+            fonts,
             onComplete,
             onReady,
             filterAvailableShippingOptions,
@@ -144,6 +147,7 @@ export default class StripeLinkV2CustomerStrategy implements CustomerStrategy {
                   checkoutSessionToken,
                   initializationData,
                   buttonHeight,
+                  { appearance, fonts },
               )
             : await this._mountExpressCheckoutElement(
                   container,
@@ -234,9 +238,11 @@ export default class StripeLinkV2CustomerStrategy implements CustomerStrategy {
         clientToken: string,
         initializationData: Record<string, any>,
         buttonHeight = 40,
+        elementsOptions?: StripeCheckoutSessionElementOptions,
     ) {
         this._stripeCheckout = await this.scriptLoader.getStripeCheckout(stripeClient, {
             clientSecret: clientToken,
+            ...(elementsOptions ? { elementsOptions } : {}),
             adaptivePricing: {
                 allowed: !!initializationData?.adaptivePricingEnabled,
             },
