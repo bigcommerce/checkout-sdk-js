@@ -45,6 +45,14 @@ describe('TDOnlineMartScriptLoader', () => {
             );
         });
 
+        it('loads the Shift4 v2 script when useShift4ApiHost is true', async () => {
+            await tdOnlineMartScriptLoader.load(true);
+
+            expect(scriptLoader.loadScript).toHaveBeenCalledWith(
+                'https://libs.bam.shift4api.net/customcheckout/2/customcheckout.js',
+            );
+        });
+
         it('throw error when custom checkout does not exist on window', async () => {
             scriptLoader.loadScript = jest.fn(() => {
                 mockWindow.customcheckout = undefined;
