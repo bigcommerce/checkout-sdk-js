@@ -67,6 +67,7 @@ describe('BigCommercePaymentsFastlaneUtils', () => {
 
     afterEach(() => {
         (window as PayPalHostWindow).bigCommercePaymentsFastlane = undefined;
+        (window as PayPalHostWindow).bigCommercePaymentsFastlaneSource = undefined;
 
         jest.resetAllMocks();
         jest.restoreAllMocks();
@@ -90,6 +91,34 @@ describe('BigCommercePaymentsFastlaneUtils', () => {
 
             expect(window.localStorage.setItem).toHaveBeenCalledWith('fastlaneEnv', 'sandbox');
             expect(window.localStorage.setItem).toHaveBeenCalledWith('axoEnv', 'sandbox');
+        });
+
+        it('keeps the fastlane instance of the same sdk', async () => {
+            const first = await subject.initializePayPalFastlane(paypalFastlaneSdk, false);
+            const second = await subject.initializePayPalFastlane(paypalFastlaneSdk, false);
+
+            expect(second).toBe(first);
+        });
+
+        it('creates a new fastlane instance for another sdk', async () => {
+            const first = await subject.initializePayPalFastlane(paypalFastlaneSdk, false);
+            const second = await subject.initializePayPalFastlane(getPayPalFastlaneSdk(), false);
+
+            expect(second).not.toBe(first);
+            expect(subject.getPayPalFastlaneOrThrow()).toBe(second);
+        });
+    });
+
+    describe('#isPayPalFastlaneFromOtherSdk', () => {
+        it('returns false when fastlane is not initialized yet', () => {
+            expect(subject.isPayPalFastlaneFromOtherSdk(paypalFastlaneSdk)).toBe(false);
+        });
+
+        it('compares the sdk with the one fastlane was initialized with', async () => {
+            await subject.initializePayPalFastlane(paypalFastlaneSdk, false);
+
+            expect(subject.isPayPalFastlaneFromOtherSdk(paypalFastlaneSdk)).toBe(false);
+            expect(subject.isPayPalFastlaneFromOtherSdk(getPayPalFastlaneSdk())).toBe(true);
         });
     });
 

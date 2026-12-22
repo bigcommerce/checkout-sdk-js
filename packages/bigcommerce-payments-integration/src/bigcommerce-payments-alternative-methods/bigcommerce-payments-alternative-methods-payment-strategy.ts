@@ -1,6 +1,7 @@
 import { noop } from 'lodash';
 
 import {
+    getSelectedShopperCurrencyOffer,
     PayPalApmSdk,
     PayPalSdkHelper,
 } from '@bigcommerce/checkout-sdk/bigcommerce-payments-utils';
@@ -89,7 +90,8 @@ export default class BigCommercePaymentsAlternativeMethodsPaymentStrategy
             methodId,
             gatewayId,
         );
-        const { orderId, shouldRenderFields } = paymentMethod.initializationData || {};
+        const { orderId, shouldRenderFields, shopperCurrencyOffer } =
+            paymentMethod.initializationData || {};
 
         const features = state.getStoreConfigOrThrow().checkoutSettings.features;
 
@@ -107,7 +109,8 @@ export default class BigCommercePaymentsAlternativeMethodsPaymentStrategy
 
         this.paypalApms = await this.bigCommercePaymentsSdkHelper.getPayPalApmsSdk(
             paymentMethod,
-            state.getCartOrThrow().currency.code,
+            getSelectedShopperCurrencyOffer(state, shopperCurrencyOffer)?.currency ||
+                state.getCartOrThrow().currency.code,
         );
 
         this.loadingIndicatorContainer = bigcommerce_payments_apms.container.split('#')[1];
