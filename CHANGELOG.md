@@ -2,6 +2,14 @@
 
 All notable changes to this project will be documented in this file. See [standard-version](https://github.com/conventional-changelog/standard-version) for commit guidelines.
 
+## [1.1018.0](https://github.com/bigcommerce/checkout-sdk-js/compare/v1.1017.0...v1.1018.0) (2026-12-22)
+
+
+### Features
+
+* **payment:** STRIPE-1859 Add try catch blocks ([3c1e708](https://github.com/bigcommerce/checkout-sdk-js/commit/3c1e7083fdaac864143397d17b3e440b73437661))
+* **payment:** STRIPE-1859 Support onReady in button strategies of other providers ([2722d84](https://github.com/bigcommerce/checkout-sdk-js/commit/2722d84dd6d7b6ff193706d96084bf0d622dba0a))
+
 ## [1.1017.0](https://github.com/bigcommerce/checkout-sdk-js/compare/v1.1016.2...v1.1017.0) (2026-12-22)
 
 

@@ -131,6 +131,7 @@ declare class StripeLinkV2ButtonStrategy implements CheckoutButtonStrategy {
     deinitialize(): Promise<void>;
     private _mountExpressCheckoutElement;
     private _mountCheckoutSessionExpressCheckoutElement;
+    private _runReadyCallback;
     /** Events * */
     private _initializeEvents;
     private _onShippingAddressChange;
