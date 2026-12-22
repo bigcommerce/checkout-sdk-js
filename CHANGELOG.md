@@ -2,6 +2,13 @@
 
 All notable changes to this project will be documented in this file. See [standard-version](https://github.com/conventional-changelog/standard-version) for commit guidelines.
 
+### [1.1019.1](https://github.com/bigcommerce/checkout-sdk-js/compare/v1.1019.0...v1.1019.1) (2026-12-22)
+
+
+### Bug Fixes
+
+* **payment:** STRIPE-2217 [FE] Fix the styling of Stripe Payment Element to match the BC default styles ([#3537](https://github.com/bigcommerce/checkout-sdk-js/issues/3537)) ([2d287c8](https://github.com/bigcommerce/checkout-sdk-js/commit/2d287c81d46f68dbf3715132c0da6621e61e2ec7))
+
 ## [1.1019.0](https://github.com/bigcommerce/checkout-sdk-js/compare/v1.1018.0...v1.1019.0) (2026-12-22)
 
 
