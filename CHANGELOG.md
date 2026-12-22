@@ -2,6 +2,13 @@
 
 All notable changes to this project will be documented in this file. See [standard-version](https://github.com/conventional-changelog/standard-version) for commit guidelines.
 
+## [1.1019.0](https://github.com/bigcommerce/checkout-sdk-js/compare/v1.1018.0...v1.1019.0) (2026-12-22)
+
+
+### Features
+
+* **payment:** PI-5945 [TD Online Mart] Move card form loader to v2 ([f52ccbf](https://github.com/bigcommerce/checkout-sdk-js/commit/f52ccbf09c28dd5fdfaf5eb87db5e4ecd951a6e0))
+
 ## [1.1018.0](https://github.com/bigcommerce/checkout-sdk-js/compare/v1.1017.0...v1.1018.0) (2026-12-22)
 
 

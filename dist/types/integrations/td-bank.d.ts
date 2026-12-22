@@ -109,6 +109,6 @@ declare class TDOnlineMartScriptLoader {
     private scriptLoader;
     private tdOnlineMartWindow;
     constructor(scriptLoader: ScriptLoader, tdOnlineMartWindow?: TdOnlineMartHostWindow);
-    load(): Promise<TDCustomCheckoutSDK>;
+    load(useShift4ApiHost?: boolean): Promise<TDCustomCheckoutSDK>;
 }
 
