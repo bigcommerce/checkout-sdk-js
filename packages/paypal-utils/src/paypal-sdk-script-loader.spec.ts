@@ -120,6 +120,83 @@ describe('PayPalSdkLoader', () => {
             }
         });
 
+        describe('client metadata id', () => {
+            const clientMetadataId = '8a232bf4d9ba4621a1a9ed8f685f92d1';
+
+            let bigCommercePaymentsMethod: typeof paymentMethod;
+
+            beforeEach(() => {
+                bigCommercePaymentsMethod = {
+                    ...paymentMethod,
+                    id: 'bigcommerce_payments_creditcards',
+                };
+            });
+
+            it('adds the client metadata id to the script attributes and remembers it for the sdk', async () => {
+                const output = await subject.getPayPalSDK(
+                    bigCommercePaymentsMethod,
+                    'USD',
+                    'en-US',
+                    true,
+                    true,
+                    clientMetadataId,
+                );
+
+                expect(loader.loadScript).toHaveBeenCalledWith(
+                    expect.any(String),
+                    expect.objectContaining({
+                        attributes: expect.objectContaining({
+                            'data-client-metadata-id': clientMetadataId,
+                        }),
+                    }),
+                );
+                expect(subject.getClientMetadataId(output)).toBe(clientMetadataId);
+            });
+
+            it('does not add the client metadata id attribute when it is not provided', async () => {
+                const output = await subject.getPayPalSDK(
+                    bigCommercePaymentsMethod,
+                    'USD',
+                    'en-US',
+                    true,
+                    true,
+                );
+
+                expect(loader.loadScript).toHaveBeenCalledWith(
+                    expect.any(String),
+                    expect.objectContaining({
+                        attributes: expect.not.objectContaining({
+                            'data-client-metadata-id': expect.anything(),
+                        }),
+                    }),
+                );
+                expect(subject.getClientMetadataId(output)).toBeUndefined();
+            });
+
+            it('keeps the client metadata id of the sdk that is already loaded', async () => {
+                await subject.getPayPalSDK(
+                    bigCommercePaymentsMethod,
+                    'USD',
+                    'en-US',
+                    true,
+                    false,
+                    clientMetadataId,
+                );
+
+                const output = await subject.getPayPalSDK(
+                    bigCommercePaymentsMethod,
+                    'USD',
+                    'en-US',
+                    true,
+                    false,
+                    'another-cart-id',
+                );
+
+                expect(loader.loadScript).toHaveBeenCalledTimes(1);
+                expect(subject.getClientMetadataId(output)).toBe(clientMetadataId);
+            });
+        });
+
         it('loads PayPalSDK with default configuration', async () => {
             await subject.getPayPalSDK(paymentMethod, 'USD', 'en-US');
 

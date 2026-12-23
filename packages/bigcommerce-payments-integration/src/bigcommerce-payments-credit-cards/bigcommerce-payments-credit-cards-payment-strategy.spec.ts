@@ -27,19 +27,17 @@ import {
     getCart,
     PaymentIntegrationServiceMock,
 } from '@bigcommerce/checkout-sdk/payment-integrations-test-utils';
-
-import BigCommercePaymentsIntegrationService from '../bigcommerce-payments-integration-service';
 import {
-    BigCommercePaymentsCardFieldsConfig,
-    BigCommercePaymentsHostWindow,
-    LiabilityShiftEnum,
-    PayPalSDK,
-} from '../bigcommerce-payments-types';
-import {
-    getBigCommercePaymentsIntegrationServiceMock,
-    getBigCommercePaymentsPaymentMethod,
+    getPayPalIntegrationServiceMock,
     getPayPalSDKMock,
-} from '../mocks';
+    LiabilityShiftEnum,
+    PaypalCardFieldsConfig,
+    PayPalHostWindow,
+    PayPalIntegrationService,
+    PayPalSDK,
+} from '@bigcommerce/checkout-sdk/paypal-utils';
+
+import { getBigCommercePaymentsPaymentMethod } from '../mocks';
 
 import BigCommercePaymentsCreditCardsPaymentInitializeOptions, {
     WithBigCommercePaymentsCreditCardsPaymentInitializeOptions,
@@ -52,7 +50,7 @@ describe('BigCommercePaymentsCreditCardsPaymentStrategy', () => {
     let strategy: BigCommercePaymentsCreditCardsPaymentStrategy;
     let paymentIntegrationService: PaymentIntegrationService;
     let paymentMethod: PaymentMethod;
-    let bigCommercePaymentsIntegrationService: BigCommercePaymentsIntegrationService;
+    let paypalIntegrationService: PayPalIntegrationService;
     let bigCommercePaymentsSdk: PayPalSdkHelper;
     let paypalFastlaneSdk: PayPalFastlaneSdk;
     let bigCommercePaymentsFastlaneUtils: BigCommercePaymentsFastlaneUtils;
@@ -173,14 +171,14 @@ describe('BigCommercePaymentsCreditCardsPaymentStrategy', () => {
         paymentMethod = { ...getBigCommercePaymentsPaymentMethod(), id: methodId };
         paypalSdk = getPayPalSDKMock();
         paypalFastlaneSdk = getPayPalFastlaneSdk();
-        bigCommercePaymentsIntegrationService = getBigCommercePaymentsIntegrationServiceMock();
+        paypalIntegrationService = getPayPalIntegrationServiceMock();
         paymentIntegrationService = new PaymentIntegrationServiceMock();
         bigCommercePaymentsSdk = createBigCommercePaymentsSdk();
         bigCommercePaymentsFastlaneUtils = createBigCommercePaymentsFastlaneUtils();
 
         strategy = new BigCommercePaymentsCreditCardsPaymentStrategy(
             paymentIntegrationService,
-            bigCommercePaymentsIntegrationService,
+            paypalIntegrationService,
         );
 
         paypalCardNameFieldElement = document.createElement('div');
@@ -196,25 +194,16 @@ describe('BigCommercePaymentsCreditCardsPaymentStrategy', () => {
             'getBillingAddressOrThrow',
         ).mockReturnValue(billingAddress);
 
-        jest.spyOn(bigCommercePaymentsIntegrationService, 'loadPayPalSdk').mockResolvedValue(
-            paypalSdk,
-        );
-        jest.spyOn(bigCommercePaymentsIntegrationService, 'getPayPalSdkOrThrow').mockReturnValue(
-            paypalSdk,
-        );
-        jest.spyOn(bigCommercePaymentsIntegrationService, 'submitPayment').mockImplementation(
-            jest.fn(),
-        );
-        jest.spyOn(
-            bigCommercePaymentsIntegrationService,
-            'createOrderCardFields',
-        ).mockResolvedValue({
+        jest.spyOn(paypalIntegrationService, 'loadPayPalSdk').mockResolvedValue(paypalSdk);
+        jest.spyOn(paypalIntegrationService, 'getPayPalSdkOrThrow').mockReturnValue(paypalSdk);
+        jest.spyOn(paypalIntegrationService, 'submitPayment').mockImplementation(jest.fn());
+        jest.spyOn(paypalIntegrationService, 'createOrderCardFields').mockResolvedValue({
             orderId: 'orderId',
             setupToken: 'setupToken',
         });
 
         jest.spyOn(paypalSdk, 'CardFields').mockImplementation(
-            (options: BigCommercePaymentsCardFieldsConfig) => {
+            (options: PaypalCardFieldsConfig) => {
                 eventEmitter.on('onApprove', () => {
                     if (options.onApprove) {
                         options.onApprove({ orderID: hostedFormOrderId });
@@ -236,7 +225,7 @@ describe('BigCommercePaymentsCreditCardsPaymentStrategy', () => {
     afterEach(() => {
         jest.clearAllMocks();
 
-        delete (window as BigCommercePaymentsHostWindow).paypal;
+        delete (window as PayPalHostWindow).paypal;
 
         if (document.getElementById(paypalCardNameFieldContainerId)) {
             document.body.removeChild(paypalCardNameFieldElement);
@@ -277,7 +266,7 @@ describe('BigCommercePaymentsCreditCardsPaymentStrategy', () => {
         it('loads paypal sdk', async () => {
             await strategy.initialize(initializationOptions);
 
-            expect(bigCommercePaymentsIntegrationService.loadPayPalSdk).toHaveBeenCalledWith(
+            expect(paypalIntegrationService.loadPayPalSdk).toHaveBeenCalledWith(
                 methodId,
                 undefined,
                 true,
@@ -455,7 +444,7 @@ describe('BigCommercePaymentsCreditCardsPaymentStrategy', () => {
 
         it('does not submit order and payment if 3ds failed', async () => {
             jest.spyOn(paypalSdk, 'CardFields').mockImplementation(
-                (options: BigCommercePaymentsCardFieldsConfig) => {
+                (options: PaypalCardFieldsConfig) => {
                     eventEmitter.on('onApprove', () => {
                         if (options.onApprove) {
                             options.onApprove({
@@ -480,7 +469,7 @@ describe('BigCommercePaymentsCreditCardsPaymentStrategy', () => {
 
         it('submits payment with vaulted(stored) instrument', async () => {
             jest.spyOn(paypalSdk, 'CardFields').mockImplementation(
-                (options: BigCommercePaymentsCardFieldsConfig) => {
+                (options: PaypalCardFieldsConfig) => {
                     eventEmitter.on('onApprove', () => {
                         if (options.onApprove) {
                             options.onApprove({
