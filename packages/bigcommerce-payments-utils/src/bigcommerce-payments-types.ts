@@ -39,6 +39,19 @@ export interface BigCommercePaymentsInitializationData {
     paymentButtonStyles?: Record<string, PayPalButtonStyleOptions>;
     paypalBNPLConfiguration?: PayPalBNPLConfigurationItem[];
     threeDSVerificationMethod?: string;
+    // null: the feature is on, but there is no offer
+    shopperCurrencyOffer?: BigCommercePaymentsShopperCurrencyOffer | null;
+}
+
+/**
+ * The currency the shopper can pay in at checkout, at PayPal's FX rate.
+ * The cart stays in the store currency; only the PayPal order is charged in this currency.
+ */
+export interface BigCommercePaymentsShopperCurrencyOffer {
+    currency: string;
+    exchangeRate: string;
+    // The shopper pays in this currency
+    isSelected: boolean;
 }
 
 /**
@@ -53,7 +66,21 @@ export interface PayPalHostWindow extends Window {
     bigCommercePaymentsMessages?: PayPalMessagesSdk;
     bigCommercePaymentsApms?: PayPalApmSdk;
     bigCommercePaymentsGooglePay?: PayPalGooglePaySdk;
+    // Fastlane is loaded by both the core and the integration bundles, so what they have to share
+    // is kept on the window: the SDKs of each currency and the SDK that created the Fastlane instance
+    bigCommercePaymentsSdksByCurrency?: Record<string, PayPalSdksInCurrency | undefined>;
+    bigCommercePaymentsFastlaneSource?: PayPalFastlaneSdk;
 }
+
+/**
+ *
+ * The SDKs that are loaded again when the shopper changes the currency they pay in
+ *
+ */
+export type PayPalSdksInCurrency = Pick<
+    PayPalHostWindow,
+    'bigCommercePaymentsFastlaneSdk' | 'bigCommercePaymentsApms'
+>;
 
 /**
  *

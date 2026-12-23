@@ -6,7 +6,12 @@ import {
     PaymentMethod,
     PaymentMethodClientUnavailableError,
 } from '@bigcommerce/checkout-sdk/payment-integration-api';
+import { transformLocaleToPayPalFormat } from '@bigcommerce/checkout-sdk/paypal-utils';
 
+import {
+    settleLoadedBigCommercePaymentsSdk,
+    shouldLoadBigCommercePaymentsSdk,
+} from './bigcommerce-payments-sdk-currency';
 import {
     BigCommercePaymentsHostWindow,
     BigCommercePaymentsInitializationData,
@@ -32,12 +37,14 @@ export default class BigCommercePaymentsScriptLoader {
         initializesOnCheckoutPage?: boolean,
         forceLoad?: boolean,
         clientMetadataId?: string,
+        storeLanguage?: string,
     ): Promise<PayPalSDK> {
         const paypalSdkScriptConfig = this.getPayPalSdkScriptConfigOrThrow(
             paymentMethod,
             currencyCode,
             initializesOnCheckoutPage,
             clientMetadataId,
+            storeLanguage,
         );
 
         return this.loadPayPalSDK(paypalSdkScriptConfig, forceLoad);
@@ -51,7 +58,10 @@ export default class BigCommercePaymentsScriptLoader {
         paypalSdkScriptConfig: BigCommercePaymentsScriptParams,
         forceLoad = false,
     ): Promise<PayPalSDK> {
-        if (!this.window.bigCommercePaymentsPayPalSDK || forceLoad) {
+        const currencyCode = paypalSdkScriptConfig.options.currency;
+        const currentSdk = this.window.bigCommercePaymentsPayPalSDK;
+
+        if (forceLoad || shouldLoadBigCommercePaymentsSdk(currencyCode)) {
             const options = this.transformConfig<BigCommercePaymentsScriptParams['options']>(
                 paypalSdkScriptConfig.options,
             );
@@ -64,6 +74,8 @@ export default class BigCommercePaymentsScriptLoader {
             const scriptSrc = `${paypalSdkUrl}?${scriptQuery}`;
 
             await this.scriptLoader.loadScript(scriptSrc, { async: true, attributes });
+
+            settleLoadedBigCommercePaymentsSdk(scriptSrc, currentSdk, currencyCode);
 
             const loadedSdk = this.window.bigCommercePaymentsPayPalSDK;
 
@@ -87,6 +99,7 @@ export default class BigCommercePaymentsScriptLoader {
         currencyCode: string,
         initializesOnCheckoutPage = true,
         clientMetadataId?: string,
+        storeLanguage?: string,
     ): BigCommercePaymentsScriptParams {
         const { id, clientToken, initializationData } = paymentMethod;
 
@@ -142,6 +155,8 @@ export default class BigCommercePaymentsScriptLoader {
             ...enabledAlternativePaymentMethods,
         ]);
 
+        const locale = transformLocaleToPayPalFormat(storeLanguage);
+
         return {
             options: {
                 'client-id': clientId,
@@ -160,6 +175,7 @@ export default class BigCommercePaymentsScriptLoader {
                 currency: currencyCode,
                 intent,
                 ...(isDeveloperModeApplicable && { 'buyer-country': buyerCountry }),
+                ...(locale && { locale }),
             },
             attributes: {
                 'data-partner-attribution-id': attributionId,
