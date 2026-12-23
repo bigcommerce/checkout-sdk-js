@@ -131,6 +131,8 @@ export default interface GooglePayPaymentInitializeOptions {
      * "save payment method" checkbox.
      */
     getFieldsValues?(): HostedInstrument;
+
+    onPaymentMethodSelectionReset?(): void;
 }
 
 /**
