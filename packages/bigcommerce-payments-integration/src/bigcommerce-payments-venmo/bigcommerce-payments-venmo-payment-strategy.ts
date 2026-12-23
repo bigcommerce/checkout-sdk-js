@@ -10,16 +10,15 @@ import {
     PaymentRequestOptions,
     PaymentStrategy,
 } from '@bigcommerce/checkout-sdk/payment-integration-api';
-import { LoadingIndicator } from '@bigcommerce/checkout-sdk/ui';
-
-import BigCommercePaymentsIntegrationService from '../bigcommerce-payments-integration-service';
 import {
     ApproveCallbackPayload,
-    BigCommercePaymentsButtons,
-    BigCommercePaymentsButtonsOptions,
-    BigCommercePaymentsInitializationData,
     ClickCallbackActions,
-} from '../bigcommerce-payments-types';
+    PayPalButtons,
+    PayPalButtonsOptions,
+    PayPalInitializationData,
+    PayPalIntegrationService,
+} from '@bigcommerce/checkout-sdk/paypal-utils';
+import { LoadingIndicator } from '@bigcommerce/checkout-sdk/ui';
 
 import BigCommercePaymentsVenmoPaymentInitializeOptions, {
     WithBigCommercePaymentsVenmoPaymentInitializeOptions,
@@ -28,11 +27,11 @@ import BigCommercePaymentsVenmoPaymentInitializeOptions, {
 export default class BigCommercePaymentsVenmoPaymentStrategy implements PaymentStrategy {
     private loadingIndicatorContainer?: string;
     private orderId?: string;
-    private paypalButton?: BigCommercePaymentsButtons;
+    private paypalButton?: PayPalButtons;
 
     constructor(
         private paymentIntegrationService: PaymentIntegrationService,
-        private bigCommercePaymentsIntegrationService: BigCommercePaymentsIntegrationService,
+        private paypalIntegrationService: PayPalIntegrationService,
         private loadingIndicator: LoadingIndicator,
     ) {}
 
@@ -56,8 +55,7 @@ export default class BigCommercePaymentsVenmoPaymentStrategy implements PaymentS
         await this.paymentIntegrationService.loadPaymentMethod(methodId);
 
         const state = this.paymentIntegrationService.getState();
-        const paymentMethod =
-            state.getPaymentMethodOrThrow<BigCommercePaymentsInitializationData>(methodId);
+        const paymentMethod = state.getPaymentMethodOrThrow<PayPalInitializationData>(methodId);
 
         // Info:
         // The PayPal button and fields should not be rendered when shopper was redirected to Checkout page
@@ -69,7 +67,7 @@ export default class BigCommercePaymentsVenmoPaymentStrategy implements PaymentS
             return;
         }
 
-        await this.bigCommercePaymentsIntegrationService.loadPayPalSdk(methodId);
+        await this.paypalIntegrationService.loadPayPalSdk(methodId);
 
         this.loadingIndicatorContainer = bigcommerce_payments_venmo.container.split('#')[1];
 
@@ -88,10 +86,7 @@ export default class BigCommercePaymentsVenmoPaymentStrategy implements PaymentS
         }
 
         await this.paymentIntegrationService.submitOrder(order, options);
-        await this.bigCommercePaymentsIntegrationService.submitPayment(
-            payment.methodId,
-            this.orderId,
-        );
+        await this.paypalIntegrationService.submitPayment(payment.methodId, this.orderId);
     }
 
     finalize(): Promise<void> {
@@ -115,26 +110,21 @@ export default class BigCommercePaymentsVenmoPaymentStrategy implements PaymentS
         methodId: string,
         bigcommerce_payments_venmo: BigCommercePaymentsVenmoPaymentInitializeOptions,
     ): void {
-        const paypalSdk = this.bigCommercePaymentsIntegrationService.getPayPalSdkOrThrow();
+        const paypalSdk = this.paypalIntegrationService.getPayPalSdkOrThrow();
 
         const state = this.paymentIntegrationService.getState();
-        const paymentMethod =
-            state.getPaymentMethodOrThrow<BigCommercePaymentsInitializationData>(methodId);
+        const paymentMethod = state.getPaymentMethodOrThrow<PayPalInitializationData>(methodId);
         const { paymentButtonStyles } = paymentMethod.initializationData || {};
         const { checkoutPaymentButtonStyles } = paymentButtonStyles || {};
 
         const { container, onError, onRenderButton, onValidate, submitForm } =
             bigcommerce_payments_venmo;
 
-        const buttonOptions: BigCommercePaymentsButtonsOptions = {
+        const buttonOptions: PayPalButtonsOptions = {
             fundingSource: paypalSdk.FUNDING.VENMO,
-            style: this.bigCommercePaymentsIntegrationService.getValidButtonStyle(
-                checkoutPaymentButtonStyles,
-            ),
+            style: this.paypalIntegrationService.getValidButtonStyle(checkoutPaymentButtonStyles),
             createOrder: () =>
-                this.bigCommercePaymentsIntegrationService.createOrder(
-                    'bigcommerce_payments_venmocheckout',
-                ),
+                this.paypalIntegrationService.createOrder('bigcommerce_payments_venmocheckout'),
             onClick: (_, actions) => this.handleClick(actions, onValidate),
             onApprove: (data) => this.handleApprove(data, submitForm),
             onCancel: () => this.toggleLoadingIndicator(false),
