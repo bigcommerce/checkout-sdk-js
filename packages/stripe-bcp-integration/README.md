@@ -1,8 +1,8 @@
 # stripe-bcp-integration
 
-This package contains the integration layer for BigCommerce Payments with [Stripe](https://stripe.com/) as the payment provider.
+This package contains the integration layer for [Stripe](https://stripe.com/) as a provider of BigCommerce Payments.
 
-> **Note:** This is not the Stripe integration. It is BigCommerce Payments, which uses Stripe to process payments. For the Stripe integration, where merchants connect their own Stripe account, see the `stripe-integration` package.
+It is based on the Checkout Session strategies of the `stripe-integration` package and shares the `stripe-utils` package with it.
 
 ## Running unit tests
 
