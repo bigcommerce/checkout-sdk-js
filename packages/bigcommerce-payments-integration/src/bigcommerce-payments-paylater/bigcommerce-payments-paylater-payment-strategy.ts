@@ -11,19 +11,23 @@ import {
     PaymentStrategy,
 } from '@bigcommerce/checkout-sdk/payment-integration-api';
 import {
-    ApproveCallbackPayload,
-    ClickCallbackActions,
     getPaypalMessagesStylesFromBNPLConfig,
     MessagingOptions,
     PayPalBNPLConfigurationItem,
-    PayPalButtons,
-    PayPalButtonsOptions,
     PayPalInitializationData,
-    PayPalIntegrationService,
     PayPalMessagesSdk,
     PayPalSdkScriptLoader,
 } from '@bigcommerce/checkout-sdk/paypal-utils';
 import { LoadingIndicator } from '@bigcommerce/checkout-sdk/ui';
+
+import BigCommercePaymentsIntegrationService from '../bigcommerce-payments-integration-service';
+import {
+    ApproveCallbackPayload,
+    BigCommercePaymentsButtons,
+    BigCommercePaymentsButtonsOptions,
+    BigCommercePaymentsInitializationData,
+    ClickCallbackActions,
+} from '../bigcommerce-payments-types';
 
 import BigCommercePaymentsPayLaterPaymentInitializeOptions, {
     WithBigCommercePaymentsPayLaterPaymentInitializeOptions,
@@ -32,11 +36,11 @@ import BigCommercePaymentsPayLaterPaymentInitializeOptions, {
 export default class BigCommercePaymentsPayLaterPaymentStrategy implements PaymentStrategy {
     private loadingIndicatorContainer?: string;
     private orderId?: string;
-    private bigCommercePaymentsButtons?: PayPalButtons;
+    private bigCommercePaymentsButtons?: BigCommercePaymentsButtons;
 
     constructor(
         private paymentIntegrationService: PaymentIntegrationService,
-        private paypalIntegrationService: PayPalIntegrationService,
+        private bigCommercePaymentsIntegrationService: BigCommercePaymentsIntegrationService,
         private loadingIndicator: LoadingIndicator,
         private paypalSdkScriptLoader: PayPalSdkScriptLoader,
     ) {}
@@ -101,7 +105,7 @@ export default class BigCommercePaymentsPayLaterPaymentStrategy implements Payme
             return;
         }
 
-        await this.paypalIntegrationService.loadPayPalSdk(methodId);
+        await this.bigCommercePaymentsIntegrationService.loadPayPalSdk(methodId);
 
         this.loadingIndicatorContainer = container?.split('#')[1];
 
@@ -120,7 +124,10 @@ export default class BigCommercePaymentsPayLaterPaymentStrategy implements Payme
         }
 
         await this.paymentIntegrationService.submitOrder(order, options);
-        await this.paypalIntegrationService.submitPayment(payment.methodId, this.orderId);
+        await this.bigCommercePaymentsIntegrationService.submitPayment(
+            payment.methodId,
+            this.orderId,
+        );
     }
 
     finalize(): Promise<void> {
@@ -150,10 +157,11 @@ export default class BigCommercePaymentsPayLaterPaymentStrategy implements Payme
             );
         }
 
-        const bigCommerceSdk = this.paypalIntegrationService.getPayPalSdkOrThrow();
+        const bigCommerceSdk = this.bigCommercePaymentsIntegrationService.getPayPalSdkOrThrow();
 
         const state = this.paymentIntegrationService.getState();
-        const paymentMethod = state.getPaymentMethodOrThrow<PayPalInitializationData>(methodId);
+        const paymentMethod =
+            state.getPaymentMethodOrThrow<BigCommercePaymentsInitializationData>(methodId);
         const { paymentButtonStyles } = paymentMethod.initializationData || {};
         const { checkoutPaymentButtonStyles } = paymentButtonStyles || {};
 
@@ -168,13 +176,15 @@ export default class BigCommercePaymentsPayLaterPaymentStrategy implements Payme
                 return;
             }
 
-            const buttonOptions: PayPalButtonsOptions = {
+            const buttonOptions: BigCommercePaymentsButtonsOptions = {
                 fundingSource,
-                style: this.paypalIntegrationService.getValidButtonStyle(
+                style: this.bigCommercePaymentsIntegrationService.getValidButtonStyle(
                     checkoutPaymentButtonStyles,
                 ),
                 createOrder: () =>
-                    this.paypalIntegrationService.createOrder('bigcommerce_payments_paylater'),
+                    this.bigCommercePaymentsIntegrationService.createOrder(
+                        'bigcommerce_payments_paylater',
+                    ),
                 onClick: (_, actions) => this.handleClick(actions, onValidate),
                 onApprove: (data) => this.handleApprove(data, submitForm),
                 onCancel: () => this.toggleLoadingIndicator(false),

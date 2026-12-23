@@ -1,9 +1,8 @@
 import { toResolvableModule } from '@bigcommerce/checkout-sdk/payment-integration-api';
-import {
-    createPayPalSdkScriptLoader,
-    PaypalCommerceWalletService,
-} from '@bigcommerce/checkout-sdk/paypal-utils';
+import { PaypalCommerceWalletService } from '@bigcommerce/checkout-sdk/paypal-utils';
 import { WalletPaymentButtonStrategyFactory } from '@bigcommerce/checkout-sdk/wallet-button-integration';
+
+import createBigCommercePaymentsWalletScriptLoader from '../create-bigcommerce-payments-wallet-script-loader';
 
 import BigCommercePaymentsVenmoWalletStrategy from './bigcommerce-payments-venmo-wallet-strategy';
 
@@ -13,7 +12,7 @@ const createBigCommercePaymentsVenmoWalletStrategy: WalletPaymentButtonStrategyF
     new BigCommercePaymentsVenmoWalletStrategy(
         new PaypalCommerceWalletService(
             walletButtonIntegrationService,
-            createPayPalSdkScriptLoader(),
+            createBigCommercePaymentsWalletScriptLoader(),
             'BigcommercePaymentWalletIntentData',
         ),
     );

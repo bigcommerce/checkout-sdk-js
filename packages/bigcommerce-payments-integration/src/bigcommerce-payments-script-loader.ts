@@ -6,12 +6,12 @@ import {
     PaymentMethod,
     PaymentMethodClientUnavailableError,
 } from '@bigcommerce/checkout-sdk/payment-integration-api';
+import { transformLocaleToPayPalFormat } from '@bigcommerce/checkout-sdk/paypal-utils';
+
 import {
     settleLoadedBigCommercePaymentsSdk,
     shouldLoadBigCommercePaymentsSdk,
-    transformLocaleToPayPalFormat,
-} from '@bigcommerce/checkout-sdk/paypal-utils';
-
+} from './bigcommerce-payments-sdk-currency';
 import {
     BigCommercePaymentsHostWindow,
     BigCommercePaymentsInitializationData,

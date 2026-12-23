@@ -1,20 +1,20 @@
 import { PaymentMethodClientUnavailableError } from '@bigcommerce/checkout-sdk/payment-integration-api';
 
-import { PayPalHostWindow, PayPalSDK } from '../paypal-types';
+import { BigCommercePaymentsHostWindow, PayPalSDK } from './bigcommerce-payments-types';
 
 /**
- * BigCommerce Payments only. Both the paypal-utils and the bigcommerce-payments-integration loaders
- * put the SDK on `window.bigCommercePaymentsPayPalSDK`, and the script loader doesn't run a URL it
- * loaded before: these shared records keep the currency of each SDK and the SDK each URL created.
+ * Every strategy puts the SDK on `window.bigCommercePaymentsPayPalSDK`, and the script loader doesn't
+ * run a URL it loaded before: these records, shared by all the loader instances, keep the currency
+ * of each SDK and the SDK each URL created.
  */
-const sdkCurrencies = new WeakMap<object, string>();
-const sdkByScriptSrc = new Map<string, object>();
+const sdkCurrencies = new WeakMap<PayPalSDK, string>();
+const sdkByScriptSrc = new Map<string, PayPalSDK>();
 
-function getHostWindow(): PayPalHostWindow {
+function getHostWindow(): BigCommercePaymentsHostWindow {
     return window;
 }
 
-export function getBigCommercePaymentsSdkCurrency(sdk?: object): string | undefined {
+function getBigCommercePaymentsSdkCurrency(sdk?: PayPalSDK): string | undefined {
     return sdk ? sdkCurrencies.get(sdk) : undefined;
 }
 
@@ -37,7 +37,7 @@ export function shouldLoadBigCommercePaymentsSdk(currencyCode: string | undefine
  */
 export function settleLoadedBigCommercePaymentsSdk(
     scriptSrc: string,
-    sdkBeforeLoad: object | undefined,
+    sdkBeforeLoad: PayPalSDK | undefined,
     currencyCode: string | undefined,
 ): void {
     const hostWindow = getHostWindow();
@@ -54,7 +54,7 @@ export function settleLoadedBigCommercePaymentsSdk(
         sdkByScriptSrc.set(scriptSrc, sdkOnPage);
     } else if (sdkCreatedBySrc) {
         // A URL loaded before is not run again: switch back to the SDK it created
-        hostWindow.bigCommercePaymentsPayPalSDK = sdkCreatedBySrc as PayPalSDK;
+        hostWindow.bigCommercePaymentsPayPalSDK = sdkCreatedBySrc;
     } else if (sdkOnPage && sdkOnPageCurrency !== currencyCode) {
         // No SDK for this URL, and the one on the page is in another currency or in one no load
         // recorded: the script didn't run (or created nothing), and the SDK on the page may come
