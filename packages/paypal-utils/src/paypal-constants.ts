@@ -12,9 +12,12 @@ export enum PayPalSdkNamespace {
     BigCommercePaymentsPayPalSDK = 'bigCommercePaymentsPayPalSDK',
     PayPalFastlaneSdk = 'paypalFastlaneSdk',
     PayPalFastlane = 'paypalFastlane',
+    BigCommercePaymentsFastlaneSdk = 'bigCommercePaymentsFastlaneSdk',
+    BigCommercePaymentsFastlane = 'bigCommercePaymentsFastlane',
     PayPalGooglePay = 'paypalGooglePay',
     BigCommercePaymentsGooglePay = 'bigCommercePaymentsGooglePay',
     PayPalApms = 'paypalApms',
+    BigCommercePaymentsApms = 'bigCommercePaymentsApms',
     PayPalMessages = 'paypalMessages',
 }
 

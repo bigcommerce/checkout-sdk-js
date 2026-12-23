@@ -81,6 +81,7 @@ describe('PayPalIntegrationService', () => {
         const state = paymentIntegrationService.getState();
 
         jest.spyOn(state, 'getPaymentMethodOrThrow').mockReturnValue(paymentMethod);
+        jest.spyOn(state, 'getCart').mockReturnValue(cart);
         jest.spyOn(state, 'getCartOrThrow').mockReturnValue(cart);
         jest.spyOn(state, 'getConsignmentsOrThrow').mockReturnValue(consignments);
         jest.spyOn(state, 'getLocale').mockReturnValue('en-US');
@@ -102,7 +103,7 @@ describe('PayPalIntegrationService', () => {
                 'en-US',
                 false,
                 false,
-                undefined,
+                { clientMetadataId: undefined, cartCurrencyCode: cart.currency.code },
             );
             expect(output).toBe(paypalSdk);
         });
@@ -122,7 +123,7 @@ describe('PayPalIntegrationService', () => {
                 'en-US',
                 false,
                 false,
-                undefined,
+                { clientMetadataId: undefined, cartCurrencyCode: cart.currency.code },
             );
             expect(output).toBe(paypalSdk);
         });
@@ -148,7 +149,7 @@ describe('PayPalIntegrationService', () => {
                 'en-US',
                 true,
                 true,
-                clientMetadataId,
+                { clientMetadataId, cartCurrencyCode: cart.currency.code },
             ];
 
             beforeEach(() => {
@@ -215,6 +216,98 @@ describe('PayPalIntegrationService', () => {
                     cartId: cart.id,
                 });
             });
+        });
+    });
+
+    describe('#loadPayPalSdk with a shopper currency offer', () => {
+        const getMethodWithOffer = (id: string, isSelected: boolean): PaymentMethod => ({
+            ...paymentMethod,
+            id,
+            initializationData: {
+                ...paymentMethod.initializationData,
+                shopperCurrencyOffer: {
+                    currency: 'EUR',
+                    exchangeRate: '0.92',
+                    fxId: 'fx-id',
+                    expiryTime: '2026-12-22T00:00:00Z',
+                    countryCode: 'DE',
+                    isSelected,
+                    hasShopperChoice: true,
+                },
+            },
+        });
+
+        const mockPaymentMethod = (method: PaymentMethod) =>
+            jest
+                .spyOn(paymentIntegrationService.getState(), 'getPaymentMethodOrThrow')
+                .mockReturnValue(method);
+
+        it('loads the sdk in the shopper currency for a BigCommerce Payments method', async () => {
+            const method = getMethodWithOffer('bigcommerce_payments_paylater', true);
+
+            mockPaymentMethod(method);
+
+            await subject.loadPayPalSdk('bigcommerce_payments_paylater');
+
+            expect(paypalSdkLoader.getPayPalSDK).toHaveBeenCalledWith(
+                method,
+                'EUR',
+                'en-US',
+                undefined,
+                undefined,
+                { clientMetadataId: undefined, cartCurrencyCode: cart.currency.code },
+            );
+        });
+
+        it('loads the sdk in the cart currency when the shopper currency is not selected', async () => {
+            const method = getMethodWithOffer('bigcommerce_payments', false);
+
+            mockPaymentMethod(method);
+
+            await subject.loadPayPalSdk('bigcommerce_payments');
+
+            expect(paypalSdkLoader.getPayPalSDK).toHaveBeenCalledWith(
+                method,
+                cart.currency.code,
+                'en-US',
+                undefined,
+                undefined,
+                { clientMetadataId: undefined, cartCurrencyCode: cart.currency.code },
+            );
+        });
+
+        it('ignores a shopper currency offer for a PayPal Commerce method', async () => {
+            const method = getMethodWithOffer(defaultMethodId, true);
+
+            mockPaymentMethod(method);
+
+            await subject.loadPayPalSdk(defaultMethodId);
+
+            expect(paypalSdkLoader.getPayPalSDK).toHaveBeenCalledWith(
+                method,
+                cart.currency.code,
+                'en-US',
+                undefined,
+                undefined,
+                { clientMetadataId: undefined, cartCurrencyCode: cart.currency.code },
+            );
+        });
+
+        it('loads the sdk in the provided currency over the shopper currency', async () => {
+            const method = getMethodWithOffer('bigcommerce_payments', true);
+
+            mockPaymentMethod(method);
+
+            await subject.loadPayPalSdk('bigcommerce_payments', 'GBP');
+
+            expect(paypalSdkLoader.getPayPalSDK).toHaveBeenCalledWith(
+                method,
+                'GBP',
+                'en-US',
+                undefined,
+                undefined,
+                { clientMetadataId: undefined, cartCurrencyCode: cart.currency.code },
+            );
         });
     });
 

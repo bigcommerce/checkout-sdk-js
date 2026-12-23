@@ -69,6 +69,24 @@ export interface PayPalInitializationData {
     paypalBNPLConfiguration?: PayPalBNPLConfigurationItem[];
     threeDSVerificationMethod?: string;
     isServerSideShippingCallbacksEnabled?: boolean;
+    // BigCommerce Payments only. null: the feature is on, but there is no offer
+    shopperCurrencyOffer?: PayPalShopperCurrencyOffer | null;
+}
+
+/**
+ * BigCommerce Payments only: the currency the shopper can pay in at checkout, at PayPal's FX rate.
+ * The cart stays in the store currency; only the PayPal order is charged in this currency.
+ */
+export interface PayPalShopperCurrencyOffer {
+    currency: string;
+    exchangeRate: string;
+    fxId: string;
+    expiryTime: string;
+    countryCode: string;
+    // The shopper pays in this currency
+    isSelected: boolean;
+    // The shopper chose a currency for the cart (this one or the cart's)
+    hasShopperChoice: boolean;
 }
 
 export interface PayPalGooglePayInitializationData {
@@ -93,8 +111,11 @@ export interface PayPalHostWindow extends Window {
     [PayPalSdkNamespace.BigCommercePaymentsPayPalSDK]?: PayPalSDK;
     [PayPalSdkNamespace.PayPalFastlane]?: PayPalFastlane;
     [PayPalSdkNamespace.PayPalFastlaneSdk]?: PayPalFastlaneSdk;
+    [PayPalSdkNamespace.BigCommercePaymentsFastlane]?: PayPalFastlane;
+    [PayPalSdkNamespace.BigCommercePaymentsFastlaneSdk]?: PayPalFastlaneSdk;
     [PayPalSdkNamespace.PayPalMessages]?: PayPalMessagesSdk;
     [PayPalSdkNamespace.PayPalApms]?: PayPalApmSdk;
+    [PayPalSdkNamespace.BigCommercePaymentsApms]?: PayPalApmSdk;
     [PayPalSdkNamespace.PayPalGooglePay]?: PayPalGooglePaySdk;
     [PayPalSdkNamespace.BigCommercePaymentsGooglePay]?: PayPalGooglePaySdk;
 }

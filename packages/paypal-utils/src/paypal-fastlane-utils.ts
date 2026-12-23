@@ -9,6 +9,7 @@ import {
 } from '@bigcommerce/checkout-sdk/payment-integration-api';
 import { CookieStorage } from '@bigcommerce/checkout-sdk/storage';
 
+import { PayPalSdkNamespace } from './paypal-constants';
 import {
     PayPalFastlane,
     PayPalFastlaneAddress,
@@ -27,7 +28,11 @@ import {
 export default class PaypalFastlaneUtils {
     private window: PayPalHostWindow;
 
-    constructor() {
+    constructor(
+        private namespace:
+            | PayPalSdkNamespace.PayPalFastlane
+            | PayPalSdkNamespace.BigCommercePaymentsFastlane = PayPalSdkNamespace.PayPalFastlane,
+    ) {
         this.window = window;
     }
 
@@ -41,27 +46,39 @@ export default class PaypalFastlaneUtils {
             window.localStorage.setItem('axoEnv', 'sandbox'); // TODO: remove if this key does not use on PayPal side
         }
 
-        if (!this.window.paypalFastlane) {
-            const defaultStyles = {
-                root: {
-                    backgroundColorPrimary: 'transparent',
-                },
-            };
+        const currentFastlane = this.window[this.namespace];
 
-            this.window.paypalFastlane = await paypalFastlaneSdk.Fastlane({
-                styles: styles || defaultStyles,
-            });
+        if (currentFastlane) {
+            return currentFastlane;
         }
 
-        return this.window.paypalFastlane;
+        const defaultStyles = {
+            root: {
+                backgroundColorPrimary: 'transparent',
+            },
+        };
+
+        const paypalFastlane = await paypalFastlaneSdk.Fastlane({
+            styles: styles || defaultStyles,
+        });
+
+        this.window[this.namespace] = paypalFastlane;
+
+        return paypalFastlane;
+    }
+
+    hasPayPalFastlane(): boolean {
+        return !!this.window[this.namespace];
     }
 
     getPayPalFastlaneOrThrow(): PayPalFastlane {
-        if (!this.window.paypalFastlane) {
+        const paypalFastlane = this.window[this.namespace];
+
+        if (!paypalFastlane) {
             throw new PaymentMethodClientUnavailableError();
         }
 
-        return this.window.paypalFastlane;
+        return paypalFastlane;
     }
 
     /**
