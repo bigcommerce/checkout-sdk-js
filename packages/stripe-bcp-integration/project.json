@@ -1,0 +1,24 @@
+{
+    "name": "stripe-bcp-integration",
+    "$schema": "../../node_modules/nx/schemas/project-schema.json",
+    "sourceRoot": "packages/stripe-bcp-integration/src",
+    "projectType": "library",
+    "tags": ["scope:integration"],
+    "targets": {
+        "lint": {
+            "executor": "@nx/eslint:lint",
+            "outputs": ["{options.outputFile}"],
+            "options": {
+                "lintFilePatterns": ["packages/stripe-bcp-integration/**/*.ts"]
+            }
+        },
+        "test": {
+            "executor": "@nx/jest:jest",
+            "outputs": ["{workspaceRoot}/coverage/packages/stripe-bcp-integration"],
+            "options": {
+                "jestConfig": "packages/stripe-bcp-integration/jest.config.js",
+                "passWithNoTests": true
+            }
+        }
+    }
+}

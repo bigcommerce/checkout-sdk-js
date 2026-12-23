@@ -132,6 +132,9 @@
                 "packages/squarev2-integration/src/index.ts"
             ],
             "@bigcommerce/checkout-sdk/storage": ["packages/storage/src/index.ts"],
+            "@bigcommerce/checkout-sdk/stripe-bcp-integration": [
+                "packages/stripe-bcp-integration/src/index.ts"
+            ],
             "@bigcommerce/checkout-sdk/stripe-integration": [
                 "packages/stripe-integration/src/index.ts"
             ],
