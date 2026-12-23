@@ -2,8 +2,7 @@ import {
     PaymentStrategyFactory,
     toResolvableModule,
 } from '@bigcommerce/checkout-sdk/payment-integration-api';
-
-import createBigCommercePaymentsIntegrationService from '../create-bigcommerce-payments-integration-service';
+import { createPayPalIntegrationService } from '@bigcommerce/checkout-sdk/paypal-utils';
 
 import BigCommercePaymentsCreditCardsPaymentStrategy from './bigcommerce-payments-credit-cards-payment-strategy';
 
@@ -12,7 +11,7 @@ const createBigCommercePaymentsCreditCardsPaymentStrategy: PaymentStrategyFactor
 > = (paymentIntegrationService) =>
     new BigCommercePaymentsCreditCardsPaymentStrategy(
         paymentIntegrationService,
-        createBigCommercePaymentsIntegrationService(paymentIntegrationService),
+        createPayPalIntegrationService(paymentIntegrationService),
     );
 
 export default toResolvableModule(createBigCommercePaymentsCreditCardsPaymentStrategy, [

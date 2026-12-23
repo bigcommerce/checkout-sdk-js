@@ -101,6 +101,7 @@ describe('PayPalIntegrationService', () => {
                 'en-US',
                 false,
                 false,
+                undefined,
             );
             expect(output).toBe(paypalSdk);
         });
@@ -120,8 +121,107 @@ describe('PayPalIntegrationService', () => {
                 'en-US',
                 false,
                 false,
+                undefined,
             );
             expect(output).toBe(paypalSdk);
+        });
+    });
+
+    describe('client metadata id', () => {
+        const cartId = 'a1b2c3d4-e5f6-7890-abcd-ef1234567890';
+        const clientMetadataId = 'a1b2c3d4e5f67890abcdef1234567890';
+        const experiment = 'PAYPAL-7233.bcp_card_client_metadata_id';
+
+        const mockExperiment = (isEnabled: boolean) => {
+            const state = paymentIntegrationService.getState();
+
+            jest.spyOn(state, 'getCart').mockReturnValue({ ...cart, id: cartId });
+            jest.spyOn(state, 'getStoreConfig').mockReturnValue({
+                checkoutSettings: { features: { [experiment]: isEnabled } },
+            } as ReturnType<typeof state.getStoreConfig>);
+        };
+
+        beforeEach(() => {
+            jest.spyOn(paypalRequestSender, 'createOrder').mockResolvedValue({
+                orderId: mockedOrderId,
+            });
+        });
+
+        it('requests a client metadata id built from the cart id when the experiment is on', async () => {
+            mockExperiment(true);
+            jest.spyOn(paypalSdkLoader, 'getClientMetadataId').mockReturnValue(clientMetadataId);
+
+            await subject.loadPayPalSdk(defaultMethodId, undefined, true, true, {
+                withClientMetadataId: true,
+            });
+
+            expect(paypalSdkLoader.getPayPalSDK).toHaveBeenCalledWith(
+                paymentMethod,
+                cart.currency.code,
+                'en-US',
+                true,
+                true,
+                clientMetadataId,
+            );
+        });
+
+        it('does not request a client metadata id when the experiment is off', async () => {
+            mockExperiment(false);
+
+            await subject.loadPayPalSdk(defaultMethodId, undefined, true, true, {
+                withClientMetadataId: true,
+            });
+
+            expect(paypalSdkLoader.getPayPalSDK).toHaveBeenCalledWith(
+                paymentMethod,
+                cart.currency.code,
+                'en-US',
+                true,
+                true,
+                undefined,
+            );
+        });
+
+        it('does not request a client metadata id unless the caller asks for it', async () => {
+            mockExperiment(true);
+
+            await subject.loadPayPalSdk(defaultMethodId, undefined, true, true);
+
+            expect(paypalSdkLoader.getPayPalSDK).toHaveBeenCalledWith(
+                paymentMethod,
+                cart.currency.code,
+                'en-US',
+                true,
+                true,
+                undefined,
+            );
+        });
+
+        it('sends the client metadata id of the loaded sdk when creating a card fields order', async () => {
+            mockExperiment(true);
+            jest.spyOn(paypalSdkLoader, 'getClientMetadataId').mockReturnValue(
+                'id-of-earlier-loaded-sdk',
+            );
+
+            await subject.loadPayPalSdk(defaultMethodId, undefined, true, true, {
+                withClientMetadataId: true,
+            });
+            await subject.createOrderCardFields('bigcommerce_payments_creditcardscheckout');
+
+            expect(paypalRequestSender.createOrder).toHaveBeenCalledWith(
+                'bigcommerce_payments_creditcardscheckout',
+                { cartId: cart.id, metadataId: 'id-of-earlier-loaded-sdk' },
+            );
+        });
+
+        it('does not send a metadata id when creating a card fields order without it', async () => {
+            await subject.loadPayPalSdk(defaultMethodId, undefined, true, true);
+            await subject.createOrderCardFields('bigcommerce_payments_creditcardscheckout');
+
+            expect(paypalRequestSender.createOrder).toHaveBeenCalledWith(
+                'bigcommerce_payments_creditcardscheckout',
+                { cartId: cart.id },
+            );
         });
     });
 
