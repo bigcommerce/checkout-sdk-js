@@ -451,6 +451,50 @@ describe('GooglePayPaymentStrategy', () => {
 
                 expect(paymentIntegrationService.loadPaymentMethod).toHaveBeenCalledWith('example');
             });
+
+            describe.each([
+                [true, 'forgets'],
+                [false, 'does not forget'],
+            ])('when isPlaceOrderInModalExperimentOn is %s', (isOn, title) => {
+                beforeEach(() => {
+                    jest.spyOn(paymentIntegrationService, 'forgetCheckout').mockClear();
+                    jest.spyOn(
+                        paymentIntegrationService.getState(),
+                        'getPaymentMethod',
+                    ).mockReturnValue({
+                        ...getGeneric(),
+                        initializationData: {
+                            ...getGeneric().initializationData,
+                            isPlaceOrderInModalExperimentOn: isOn,
+                        },
+                    });
+                    jest.spyOn(paymentIntegrationService, 'submitPayment').mockRejectedValue(
+                        'error',
+                    );
+                });
+
+                it(`${title} the remote checkout provider when the additional action is a hard decline`, async () => {
+                    jest.spyOn(processor, 'processAdditionalAction').mockRejectedValue(
+                        new Error('Payment was declined'),
+                    );
+
+                    await expect(strategy.execute(payload)).rejects.toThrow('Payment was declined');
+
+                    if (isOn) {
+                        expect(paymentIntegrationService.forgetCheckout).toHaveBeenCalledWith(
+                            'example',
+                        );
+                    } else {
+                        expect(paymentIntegrationService.forgetCheckout).not.toHaveBeenCalled();
+                    }
+                });
+
+                it('does not forget the remote checkout provider when the additional action is a redirect', async () => {
+                    await strategy.execute(payload);
+
+                    expect(paymentIntegrationService.forgetCheckout).not.toHaveBeenCalled();
+                });
+            });
         });
 
         describe('when the PI-5643.google_pay_handle_unsuccessful_3ds_check experiment is off', () => {
@@ -863,6 +907,7 @@ describe('GooglePayPaymentStrategy', () => {
                 expect(processor.setExternalCheckoutXhr).toHaveBeenCalledWith(
                     options.methodId,
                     getCardDataResponse(),
+                    undefined,
                 );
             });
 
@@ -1424,6 +1469,56 @@ describe('GooglePayPaymentStrategy', () => {
                 await expect(strategy.finalize({ methodId })).rejects.toThrow(
                     PaymentMethodBankDeclinedAuthenticationError,
                 );
+            });
+
+            describe('when isPlaceOrderInModalExperimentOn is off', () => {
+                it('does not forget the remote checkout provider', async () => {
+                    jest.spyOn(paymentIntegrationService, 'forgetCheckout').mockClear();
+                    jest.spyOn(
+                        paymentIntegrationService.getState(),
+                        'getPaymentMethod',
+                    ).mockReturnValue({
+                        ...getGeneric(),
+                        initializationData: {
+                            ...getGeneric().initializationData,
+                            isPlaceOrderInModalExperimentOn: false,
+                        },
+                    });
+                    jest.spyOn(
+                        paymentIntegrationService.getState(),
+                        'getPaymentStatus',
+                    ).mockReturnValue(PaymentStatusTypes.INITIALIZE);
+
+                    await expect(strategy.finalize({ methodId })).rejects.toThrow(
+                        PaymentMethodBankDeclinedAuthenticationError,
+                    );
+
+                    expect(paymentIntegrationService.forgetCheckout).not.toHaveBeenCalled();
+                });
+            });
+
+            it('forgets the remote checkout provider and reloads payment methods when isPlaceOrderInModalExperimentOn is on', async () => {
+                jest.spyOn(
+                    paymentIntegrationService.getState(),
+                    'getPaymentMethod',
+                ).mockReturnValue({
+                    ...getGeneric(),
+                    initializationData: {
+                        ...getGeneric().initializationData,
+                        isPlaceOrderInModalExperimentOn: true,
+                    },
+                });
+                jest.spyOn(
+                    paymentIntegrationService.getState(),
+                    'getPaymentStatus',
+                ).mockReturnValue(PaymentStatusTypes.INITIALIZE);
+
+                await expect(strategy.finalize({ methodId })).rejects.toThrow(
+                    PaymentMethodBankDeclinedAuthenticationError,
+                );
+
+                expect(paymentIntegrationService.forgetCheckout).toHaveBeenCalledWith(methodId);
+                expect(paymentIntegrationService.loadPaymentMethods).toHaveBeenCalled();
             });
         });
 

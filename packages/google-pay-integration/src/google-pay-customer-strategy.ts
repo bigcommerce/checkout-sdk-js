@@ -34,6 +34,7 @@ export default class GooglePayCustomerStrategy implements CustomerStrategy {
     private _paymentButton?: HTMLElement;
     private _methodId?: keyof WithGooglePayCustomerInitializeOptions;
     private _shouldPayImmediately = false;
+    private _placeOrderError?: Error;
     private _paymentStrategy: GooglePayPaymentStrategy;
     private _loadingIndicator: LoadingIndicator;
     private _loadingIndicatorContainer?: string;
@@ -235,6 +236,8 @@ export default class GooglePayCustomerStrategy implements CustomerStrategy {
         return async (event: MouseEvent) => {
             event.preventDefault();
 
+            this._placeOrderError = undefined;
+
             if (onClick && typeof onClick === 'function') {
                 onClick();
             }
@@ -254,10 +257,13 @@ export default class GooglePayCustomerStrategy implements CustomerStrategy {
                     err = new PaymentMethodFailedError(JSON.stringify(error));
                 }
 
+                // A failure of placing the order from the Google Pay modal carries a message
+                // that is meant for the shopper (e.g. "The payment failed. Please try again…").
                 onError?.(
-                    new PaymentMethodFailedError(
-                        'An error occurred while requesting your Google Pay payment details.',
-                    ),
+                    this._placeOrderError ??
+                        new PaymentMethodFailedError(
+                            'An error occurred while requesting your Google Pay payment details.',
+                        ),
                 );
 
                 throw err;
@@ -278,6 +284,10 @@ export default class GooglePayCustomerStrategy implements CustomerStrategy {
         try {
             await this._processPaymentSheetResponse(response);
         } catch (error) {
+            if (this._shouldPayImmediately && error instanceof Error) {
+                this._placeOrderError = error;
+            }
+
             if (shouldSignOutGuestOnFailure) {
                 await signOutGuest(this._paymentIntegrationService);
             }

@@ -373,6 +373,7 @@ declare class GooglePayButtonStrategy implements CheckoutButtonStrategy {
     private _buyNowInitializeOptions?;
     private _countryCode?;
     private _shouldPayImmediately;
+    private _placeOrderError?;
     private _paymentStrategy;
     private _loadingIndicator;
     private _loadingIndicatorContainer?;
@@ -504,6 +505,7 @@ declare class GooglePayCustomerStrategy implements CustomerStrategy {
     private _paymentButton?;
     private _methodId?;
     private _shouldPayImmediately;
+    private _placeOrderError?;
     private _paymentStrategy;
     private _loadingIndicator;
     private _loadingIndicatorContainer?;
@@ -790,6 +792,7 @@ declare interface GooglePayPaymentInitializeOptions {
      * "save payment method" checkbox.
      */
     getFieldsValues?(): HostedInstrument;
+    onPaymentMethodSelectionReset?(): void;
 }
 
 declare interface GooglePayPaymentMethod<T> {
@@ -831,7 +834,7 @@ declare class GooglePayPaymentProcessor {
     extraPaymentData(paymentData?: OrderPaymentRequestBody['paymentData']): Promise<ExtraPaymentData | undefined>;
     addPaymentButton(containerId: string, options: Omit_2<GooglePayButtonOptions, 'allowedPaymentMethods'>): HTMLElement | undefined;
     showPaymentSheet(): Promise<GooglePayCardDataResponse>;
-    setExternalCheckoutXhr(provider: string, response: GooglePayCardDataResponse): Promise<void>;
+    setExternalCheckoutXhr(provider: string, response: GooglePayCardDataResponse, cartId?: string): Promise<void>;
     setExternalCheckoutForm(provider: string, response: GooglePayCardDataResponse, siteLink?: string): Promise<void>;
     mapToBillingAddressRequestBody(response: GooglePayCardDataResponse): BillingAddressRequestBody | undefined;
     mapToShippingAddressRequestBody(response: GooglePayCardDataResponse): AddressRequestBody | undefined;
@@ -843,7 +846,7 @@ declare class GooglePayPaymentProcessor {
     handleShippingOptionChange(optionId: string): Promise<void>;
     handleCoupons(offerData: IntermediatePaymentData['offerData']): Promise<HandleCouponsOut>;
     getTotalPrice(): string;
-    _setExternalCheckout(provider: string, response: GooglePayCardDataResponse, useFormPoster?: boolean, siteLink?: string): Promise<void>;
+    _setExternalCheckout(provider: string, response: GooglePayCardDataResponse, useFormPoster?: boolean, siteLink?: string, cartId?: string): Promise<void>;
     isWebViewWithRestrictions(): boolean;
     setIsWebViewExperimentOn(isWebViewExperimentOn: boolean): void;
     setFilterAvailableShippingOptions(filterAvailableShippingOptions?: (shippingOptions: ShippingOption[]) => Promise<ShippingOption[]>): void;
@@ -869,13 +872,15 @@ declare class GooglePayPaymentStrategy implements PaymentStrategy {
     private _isDeinitializationBlocked;
     private _isContainerMode;
     private _getFieldsValues?;
+    private _onPaymentMethodSelectionReset?;
     constructor(_paymentIntegrationService: PaymentIntegrationService, _googlePayPaymentProcessor: GooglePayPaymentProcessor);
     initialize(options?: PaymentInitializeOptions & WithGooglePayPaymentInitializeOptions): Promise<void>;
     execute({ payment }: OrderRequestBody): Promise<void>;
     finalize(options?: PaymentRequestOptions): Promise<void>;
     deinitialize(): Promise<void>;
-    payWithSheetResponse(methodId: keyof WithGooglePayPaymentInitializeOptions, response: GooglePayCardDataResponse, { signOutOnFailure }?: {
+    payWithSheetResponse(methodId: keyof WithGooglePayPaymentInitializeOptions, response: GooglePayCardDataResponse, { signOutOnFailure, cartId }?: {
         signOutOnFailure?: boolean;
+        cartId?: string;
     }): Promise<void>;
     protected _handleSubmitPaymentFailure(error: unknown, methodId: string): Promise<void>;
     protected _addPaymentButton(walletButton: string, callbacks: Omit_2<GooglePayPaymentInitializeOptions, 'walletButton'>): void;
@@ -893,6 +898,8 @@ declare class GooglePayPaymentStrategy implements PaymentStrategy {
     private _toggleLoadingIndicator;
     private _signOutAfterFailedPayment;
     private _invalidateStalePaymentToken;
+    private _forgetCheckout;
+    private _isPlaceOrderInModalExperimentOn;
     private _isHandleUnsuccessful3dsCheckExperimentOn;
 }
 

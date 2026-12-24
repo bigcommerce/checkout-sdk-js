@@ -182,6 +182,16 @@ Only used when `container` is provided.
 
 ***
 
+### onPaymentMethodSelectionReset()?
+
+> `optional` **onPaymentMethodSelectionReset**(): `void`
+
+#### Returns
+
+`void`
+
+***
+
 ### onPaymentSelect()?
 
 > `optional` **onPaymentSelect**(): `void`

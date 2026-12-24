@@ -109,8 +109,9 @@ export default class GooglePayPaymentProcessor {
     async setExternalCheckoutXhr(
         provider: string,
         response: GooglePayCardDataResponse,
+        cartId?: string,
     ): Promise<void> {
-        return this._setExternalCheckout(provider, response);
+        return this._setExternalCheckout(provider, response, false, undefined, cartId);
     }
 
     async setExternalCheckoutForm(
@@ -176,12 +177,14 @@ export default class GooglePayPaymentProcessor {
         response: GooglePayCardDataResponse,
         useFormPoster = false,
         siteLink?: string,
+        cartId?: string,
     ): Promise<void> {
         const url = '/checkout.php';
         const body = {
             action: 'set_external_checkout',
             provider,
             ...(await this._gateway.mapToExternalCheckoutData(response)),
+            ...(cartId && { cart_id: cartId }),
         };
 
         if (useFormPoster) {

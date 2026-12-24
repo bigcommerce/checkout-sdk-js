@@ -6464,6 +6464,7 @@ declare interface GooglePayPaymentInitializeOptions {
      * "save payment method" checkbox.
      */
     getFieldsValues?(): HostedInstrument_2;
+    onPaymentMethodSelectionReset?(): void;
 }
 
 declare class GoogleRecaptcha {

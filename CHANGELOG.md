@@ -2,6 +2,13 @@
 
 All notable changes to this project will be documented in this file. See [standard-version](https://github.com/conventional-changelog/standard-version) for commit guidelines.
 
+### [1.1019.2](https://github.com/bigcommerce/checkout-sdk-js/compare/v1.1019.1...v1.1019.2) (2026-12-23)
+
+
+### Bug Fixes
+
+* **payment:** [FE] [Google Pay] Show full list of payment methods after failed payment attempt ([df7df2c](https://github.com/bigcommerce/checkout-sdk-js/commit/df7df2c71315503cd6d69507d695dd4e3b3afd55))
+
 ### [1.1019.1](https://github.com/bigcommerce/checkout-sdk-js/compare/v1.1019.0...v1.1019.1) (2026-12-22)
 
 
