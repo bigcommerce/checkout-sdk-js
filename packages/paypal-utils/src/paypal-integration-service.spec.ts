@@ -400,6 +400,118 @@ describe('PayPalIntegrationService', () => {
         });
     });
 
+    describe('#createOrderCardFields', () => {
+        const providerId = 'bigcommerce_payments_creditcardscheckout';
+        const cardMethodId = 'bigcommerce_payments_creditcards';
+        const payPalMethodId = 'bigcommerce_payments';
+        const shopperCurrencyOffer = {
+            currency: 'PLN',
+            exchangeRate: '3.65',
+            fxId: 'fx-pln',
+            expiryTime: '2026-12-25T00:00:00Z',
+            countryCode: 'PL',
+            isSelected: true,
+            hasShopperChoice: true,
+        };
+        const payPalOffer = { ...shopperCurrencyOffer, fxId: 'fx-paypal' };
+
+        const getMethod = (
+            id: string,
+            offerData: { shopperCurrencyOffer?: typeof shopperCurrencyOffer | null },
+        ): PaymentMethod => ({
+            ...paymentMethod,
+            id,
+            initializationData: { ...paymentMethod.initializationData, ...offerData },
+        });
+
+        const mockPaymentMethods = (...methods: PaymentMethod[]) => {
+            jest.spyOn(paymentIntegrationService.getState(), 'getPaymentMethod').mockImplementation(
+                (methodId: string) => methods.find(({ id }) => id === methodId),
+            );
+        };
+
+        beforeEach(() => {
+            jest.spyOn(paypalRequestSender, 'createOrder').mockResolvedValue({
+                orderId: mockedOrderId,
+                approveUrl: 'url.com',
+            });
+        });
+
+        it('sends the currency and the fx id of the selected offer', async () => {
+            mockPaymentMethods(
+                getMethod(payPalMethodId, { shopperCurrencyOffer: payPalOffer }),
+                getMethod(cardMethodId, { shopperCurrencyOffer }),
+            );
+
+            const output = await subject.createOrderCardFields(providerId);
+
+            expect(paypalRequestSender.createOrder).toHaveBeenCalledWith(providerId, {
+                cartId: cart.id,
+                presentmentCurrency: 'PLN',
+                fxId: 'fx-pln',
+            });
+            expect(output).toEqual({ orderId: mockedOrderId });
+        });
+
+        it.each([
+            ['the offer is not selected', { ...shopperCurrencyOffer, isSelected: false }],
+            ['there is no offer', null],
+        ])('sends the cart currency without the fx id when %s', async (_, offer) => {
+            mockPaymentMethods(
+                getMethod(payPalMethodId, { shopperCurrencyOffer: payPalOffer }),
+                getMethod(cardMethodId, { shopperCurrencyOffer: offer }),
+            );
+
+            await subject.createOrderCardFields(providerId);
+
+            expect(paypalRequestSender.createOrder).toHaveBeenCalledWith(providerId, {
+                cartId: cart.id,
+                presentmentCurrency: cart.currency.code,
+            });
+        });
+
+        it('sends no currency when the method has no offer key', async () => {
+            mockPaymentMethods(getMethod(payPalMethodId, {}), getMethod(cardMethodId, {}));
+
+            await subject.createOrderCardFields(providerId);
+
+            expect(paypalRequestSender.createOrder).toHaveBeenCalledWith(providerId, {
+                cartId: cart.id,
+            });
+        });
+
+        it('takes the offer from the PayPal method when the card method has no initialization data', async () => {
+            mockPaymentMethods(getMethod(payPalMethodId, { shopperCurrencyOffer: payPalOffer }), {
+                ...paymentMethod,
+                id: cardMethodId,
+                initializationData: undefined,
+            });
+
+            await subject.createOrderCardFields(providerId);
+
+            expect(paypalRequestSender.createOrder).toHaveBeenCalledWith(providerId, {
+                cartId: cart.id,
+                presentmentCurrency: 'PLN',
+                fxId: 'fx-paypal',
+            });
+        });
+
+        it('sends no currency for a PayPal Commerce method', async () => {
+            const payPalCommerceProviderId = 'paypalcommercecreditcardscheckout';
+
+            mockPaymentMethods(
+                getMethod(payPalMethodId, { shopperCurrencyOffer: payPalOffer }),
+                getMethod('paypalcommercecreditcards', { shopperCurrencyOffer }),
+            );
+
+            await subject.createOrderCardFields(payPalCommerceProviderId);
+
+            expect(paypalRequestSender.createOrder).toHaveBeenCalledWith(payPalCommerceProviderId, {
+                cartId: cart.id,
+            });
+        });
+    });
+
     describe('#updateOrder', () => {
         it('successfully updates order', async () => {
             jest.spyOn(paypalRequestSender, 'updateOrder').mockResolvedValue({

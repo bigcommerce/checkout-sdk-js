@@ -153,6 +153,7 @@ export default class PayPalIntegrationService {
 
         const { orderId, setupToken } = await this.paypalRequestSender.createOrder(providerId, {
             cartId,
+            ...this.getShownCurrency(providerId),
             ...(this.clientMetadataId && { metadataId: this.clientMetadataId }),
             ...requestBody,
         });
@@ -403,5 +404,39 @@ export default class PayPalIntegrationService {
         }
 
         return shopperCurrencyOffer.currency;
+    }
+
+    /**
+     * BigCommerce Payments only: the currency shown to the shopper, so the order is created in
+     * the same one. Nothing is sent when the feature is off (there is no shopperCurrencyOffer key).
+     */
+    private getShownCurrency(
+        providerId: string,
+    ): Pick<PayPalCreateOrderRequestBody, 'presentmentCurrency' | 'fxId'> {
+        if (!isBigCommercePaymentsMethod({ id: providerId })) {
+            return {};
+        }
+
+        const state = this.paymentIntegrationService.getState();
+        // The provider id has a suffix that the payment method id does not have:
+        // bigcommerce_payments_creditcardscheckout
+        const methodId = providerId.replace(/checkout$/, '');
+        const initializationData =
+            state.getPaymentMethod<PayPalInitializationData>(methodId)?.initializationData ??
+            state.getPaymentMethod<PayPalInitializationData>('bigcommerce_payments')
+                ?.initializationData;
+
+        if (!initializationData || !('shopperCurrencyOffer' in initializationData)) {
+            return {};
+        }
+
+        const { shopperCurrencyOffer } = initializationData;
+
+        return shopperCurrencyOffer?.isSelected
+            ? {
+                  presentmentCurrency: shopperCurrencyOffer.currency,
+                  fxId: shopperCurrencyOffer.fxId,
+              }
+            : { presentmentCurrency: state.getCartOrThrow().currency.code };
     }
 }
