@@ -540,6 +540,39 @@ describe('DefaultPaymentIntegrationService', () => {
     });
 
     describe('#verifyCheckoutSpamProtection', () => {
+        let otherSubject: PaymentIntegrationService;
+        let otherStore: Pick<CheckoutStore, 'dispatch' | 'getState'>;
+
+        beforeEach(() => {
+            otherStore = {
+                dispatch: jest.fn(async () => internalCheckoutSelectors),
+                getState: jest.fn(() => internalCheckoutSelectors),
+            };
+
+            otherSubject = new DefaultPaymentIntegrationService(
+                otherStore as CheckoutStore,
+                storeProjectionFactory as PaymentIntegrationStoreProjectionFactory,
+                checkoutActionCreator as CheckoutActionCreator,
+                checkoutValidator as CheckoutValidator,
+                hostedFormFactory,
+                orderActionCreator as OrderActionCreator,
+                billingAddressActionCreator as BillingAddressActionCreator,
+                consignmentActionCreator as ConsignmentActionCreator,
+                paymentMethodActionCreator as PaymentMethodActionCreator,
+                paymentActionCreator as PaymentActionCreator,
+                paymentHumanVerificationHandler as PaymentHumanVerificationHandler,
+                customerActionCreator as CustomerActionCreator,
+                cartRequestSender,
+                storeCreditActionCreator as StoreCreditActionCreator,
+                couponActionCreator as CouponActionCreator,
+                spamProtectionActionCreator as SpamProtectionActionCreator,
+                paymentProviderCustomerActionCreator,
+                shippingCountryActionCreator as ShippingCountryActionCreator,
+                remoteCheckoutActionCreator as RemoteCheckoutActionCreator,
+                paymentStrategyWidgetActionCreator,
+            );
+        });
+
         it('verify spam protection', async () => {
             const output = await subject.verifyCheckoutSpamProtection();
 
@@ -548,6 +581,62 @@ describe('DefaultPaymentIntegrationService', () => {
                 spamProtectionActionCreator.verifyCheckoutSpamProtection(),
             );
             expect(output).toEqual(paymentIntegrationSelectors);
+        });
+
+        it('shares one in-flight spam check between concurrent callers', async () => {
+            await Promise.all([
+                subject.verifyCheckoutSpamProtection(),
+                subject.verifyCheckoutSpamProtection(),
+            ]);
+
+            expect(spamProtectionActionCreator.verifyCheckoutSpamProtection).toHaveBeenCalledTimes(
+                1,
+            );
+            expect(store.dispatch).toHaveBeenCalledTimes(1);
+        });
+
+        it('shares one in-flight spam check between separate service instances', async () => {
+            await Promise.all([
+                subject.verifyCheckoutSpamProtection(),
+                otherSubject.verifyCheckoutSpamProtection(),
+            ]);
+
+            expect(spamProtectionActionCreator.verifyCheckoutSpamProtection).toHaveBeenCalledTimes(
+                1,
+            );
+        });
+
+        it('refreshes the checkout of an instance that waited for a shared spam check', async () => {
+            const checkoutId = getCheckout().id;
+
+            await Promise.all([
+                subject.verifyCheckoutSpamProtection(),
+                otherSubject.verifyCheckoutSpamProtection(),
+            ]);
+
+            expect(checkoutActionCreator.loadCheckout).toHaveBeenCalledTimes(1);
+            expect(checkoutActionCreator.loadCheckout).toHaveBeenCalledWith(checkoutId);
+            expect(otherStore.dispatch).toHaveBeenCalledWith(
+                checkoutActionCreator.loadCheckout(checkoutId),
+            );
+        });
+
+        it('does not refresh the checkout when waiting on a check from the same store', async () => {
+            await Promise.all([
+                subject.verifyCheckoutSpamProtection(),
+                subject.verifyCheckoutSpamProtection(),
+            ]);
+
+            expect(checkoutActionCreator.loadCheckout).not.toHaveBeenCalled();
+        });
+
+        it('allows a new spam check after the previous one completes', async () => {
+            await subject.verifyCheckoutSpamProtection();
+            await subject.verifyCheckoutSpamProtection();
+
+            expect(spamProtectionActionCreator.verifyCheckoutSpamProtection).toHaveBeenCalledTimes(
+                2,
+            );
         });
     });
 
