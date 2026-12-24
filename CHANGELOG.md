@@ -2,6 +2,13 @@
 
 All notable changes to this project will be documented in this file. See [standard-version](https://github.com/conventional-changelog/standard-version) for commit guidelines.
 
+## [1.1020.0](https://github.com/bigcommerce/checkout-sdk-js/compare/v1.1019.2...v1.1020.0) (2026-12-24)
+
+
+### Features
+
+* **payment:** add stripe-bcp-integration package scaffolding ([#3546](https://github.com/bigcommerce/checkout-sdk-js/issues/3546)) ([e72f8a2](https://github.com/bigcommerce/checkout-sdk-js/commit/e72f8a2f7f73821ab87f9b84baf1685220330527))
+
 ### [1.1019.2](https://github.com/bigcommerce/checkout-sdk-js/compare/v1.1019.1...v1.1019.2) (2026-12-23)
 
 
