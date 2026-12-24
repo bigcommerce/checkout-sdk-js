@@ -992,6 +992,8 @@ export interface PayPalCreateOrderRequestBody extends HostedInstrument, VaultedI
     metadataId?: string;
     setupToken?: boolean;
     fastlaneToken?: string;
+    presentmentCurrency?: string; // BigCommerce Payments only
+    fxId?: string; // BigCommerce Payments only
 }
 
 export enum PayPalOrderStatus {
