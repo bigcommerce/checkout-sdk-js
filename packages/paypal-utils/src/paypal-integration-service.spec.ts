@@ -16,6 +16,7 @@ import {
     getBuyNowCart,
     getBuyNowCartRequestBody,
     getCart,
+    getConfig,
     getConsignment,
     getShippingOption,
     PaymentIntegrationServiceMock,
@@ -101,6 +102,7 @@ describe('PayPalIntegrationService', () => {
                 'en-US',
                 false,
                 false,
+                undefined,
             );
             expect(output).toBe(paypalSdk);
         });
@@ -120,8 +122,99 @@ describe('PayPalIntegrationService', () => {
                 'en-US',
                 false,
                 false,
+                undefined,
             );
             expect(output).toBe(paypalSdk);
+        });
+
+        describe('with the client metadata id', () => {
+            const clientMetadataIdFeature = 'PAYPAL-7233.bcp_card_client_metadata_id';
+
+            const mockClientMetadataIdExperiment = (isEnabled: boolean) => {
+                const { storeConfig } = getConfig();
+
+                jest.spyOn(paymentIntegrationService.getState(), 'getStoreConfig').mockReturnValue({
+                    ...storeConfig,
+                    checkoutSettings: {
+                        ...storeConfig.checkoutSettings,
+                        features: { [clientMetadataIdFeature]: isEnabled },
+                    },
+                });
+            };
+
+            const getSdkLoadArguments = (clientMetadataId?: string) => [
+                paymentMethod,
+                cart.currency.code,
+                'en-US',
+                true,
+                true,
+                clientMetadataId,
+            ];
+
+            beforeEach(() => {
+                mockClientMetadataIdExperiment(true);
+
+                jest.spyOn(paypalRequestSender, 'createOrder').mockResolvedValue({
+                    orderId: mockedOrderId,
+                    approveUrl: 'url.com',
+                });
+            });
+
+            it('loads paypal sdk with the cart id as the client metadata id', async () => {
+                await subject.loadPayPalSdk(defaultMethodId, undefined, true, true, {
+                    withClientMetadataId: true,
+                });
+
+                expect(paypalSdkLoader.getPayPalSDK).toHaveBeenCalledWith(
+                    ...getSdkLoadArguments(cart.id.replace(/-/g, '')),
+                );
+            });
+
+            it('loads paypal sdk without it when the caller does not opt in', async () => {
+                await subject.loadPayPalSdk(defaultMethodId, undefined, true, true);
+
+                expect(paypalSdkLoader.getPayPalSDK).toHaveBeenCalledWith(
+                    ...getSdkLoadArguments(undefined),
+                );
+            });
+
+            it('loads paypal sdk without it when the experiment is disabled', async () => {
+                mockClientMetadataIdExperiment(false);
+
+                await subject.loadPayPalSdk(defaultMethodId, undefined, true, true, {
+                    withClientMetadataId: true,
+                });
+
+                expect(paypalSdkLoader.getPayPalSDK).toHaveBeenCalledWith(
+                    ...getSdkLoadArguments(undefined),
+                );
+            });
+
+            it('creates card fields orders with the id the loaded sdk carries', async () => {
+                jest.spyOn(paypalSdkLoader, 'getClientMetadataId').mockReturnValue(
+                    'previousCartId',
+                );
+
+                await subject.loadPayPalSdk(defaultMethodId, undefined, true, true, {
+                    withClientMetadataId: true,
+                });
+                await subject.createOrderCardFields(defaultMethodId);
+
+                expect(paypalSdkLoader.getClientMetadataId).toHaveBeenCalledWith(paypalSdk);
+                expect(paypalRequestSender.createOrder).toHaveBeenCalledWith(defaultMethodId, {
+                    cartId: cart.id,
+                    metadataId: 'previousCartId',
+                });
+            });
+
+            it('creates card fields orders without it when the caller does not opt in', async () => {
+                await subject.loadPayPalSdk(defaultMethodId, undefined, true, true);
+                await subject.createOrderCardFields(defaultMethodId);
+
+                expect(paypalRequestSender.createOrder).toHaveBeenCalledWith(defaultMethodId, {
+                    cartId: cart.id,
+                });
+            });
         });
     });
 
