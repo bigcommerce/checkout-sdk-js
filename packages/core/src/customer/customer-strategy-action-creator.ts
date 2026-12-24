@@ -71,6 +71,12 @@ export default class CustomerStrategyActionCreator {
             const methodId = options && options.methodId;
             const meta = { methodId };
 
+            registerIntegrations(
+                this._strategyRegistryV2,
+                (options as CustomerInitializeOptions | undefined)?.integrations ?? [],
+                this._paymentIntegrationService,
+            );
+
             observer.next(
                 createAction(CustomerStrategyActionType.SignOutRequested, undefined, meta),
             );
