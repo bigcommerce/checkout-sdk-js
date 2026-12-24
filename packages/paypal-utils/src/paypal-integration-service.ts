@@ -9,6 +9,7 @@ import {
     MissingDataError,
     MissingDataErrorType,
     PaymentIntegrationService,
+    PaymentMethod,
     PaymentMethodClientUnavailableError,
     RequestError,
     RequestOptions,
@@ -31,6 +32,7 @@ import {
     StyleButtonLabel,
     StyleButtonShape,
 } from './paypal-types';
+import { isBigCommercePaymentsMethod } from './utils';
 
 export default class PayPalIntegrationService {
     private paypalSdk?: PayPalSDK;
@@ -60,6 +62,11 @@ export default class PayPalIntegrationService {
         const paymentMethod = state.getPaymentMethodOrThrow<PayPalInitializationData>(methodId);
         const storeLanguage = state.getLocale();
 
+        // BigCommerce Payments only: the currency the shopper chose to pay in instead of the cart one
+        const shopperCurrencyCode = providedCurrencyCode
+            ? undefined
+            : this.getSelectedShopperCurrency(paymentMethod);
+
         // The device ID PayPal joins to our server-side calls; Fastlane derives it from the cart id the same way.
         const requestedClientMetadataId =
             withClientMetadataId &&
@@ -73,11 +80,14 @@ export default class PayPalIntegrationService {
 
         this.paypalSdk = await this.paypalSdkLoader.getPayPalSDK(
             paymentMethod,
-            currencyCode,
+            shopperCurrencyCode || currencyCode,
             storeLanguage,
             initializesOnCheckoutPage,
             forceLoad,
-            requestedClientMetadataId,
+            {
+                clientMetadataId: requestedClientMetadataId,
+                cartCurrencyCode: state.getCart()?.currency.code,
+            },
         );
 
         // An SDK already loaded for an earlier cart keeps that cart's id; send the one it carries.
@@ -381,5 +391,17 @@ export default class PayPalIntegrationService {
             // For now this is a temporary solution, further removeElement method will be removed
             element.style.display = 'none';
         }
+    }
+
+    private getSelectedShopperCurrency(
+        paymentMethod: PaymentMethod<PayPalInitializationData>,
+    ): string | undefined {
+        const shopperCurrencyOffer = paymentMethod.initializationData?.shopperCurrencyOffer;
+
+        if (!isBigCommercePaymentsMethod(paymentMethod) || !shopperCurrencyOffer?.isSelected) {
+            return undefined;
+        }
+
+        return shopperCurrencyOffer.currency;
     }
 }

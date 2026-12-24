@@ -10,6 +10,7 @@ import {
 import { PayPalSdkNamespace } from './paypal-constants';
 import {
     FundingType,
+    PayPalApmSdk,
     PayPalFastlaneSdk,
     PayPalGooglePayInitializationData,
     PayPalGooglePaySdk,
@@ -20,12 +21,38 @@ import {
     PayPalSdkComponents,
     PayPalSdkConfig,
 } from './paypal-types';
-import { getPayPalSdkModule, transformLocaleToPayPalFormat } from './utils';
+import {
+    getPayPalSdkModule,
+    isBigCommercePaymentsMethod,
+    transformLocaleToPayPalFormat,
+} from './utils';
+
+/**
+ * The BigCommerce Payments SDKs that are loaded again when the shopper changes the currency they pay in
+ */
+type BigCommercePaymentsSdkNamespace =
+    | PayPalSdkNamespace.BigCommercePaymentsPayPalSDK
+    | PayPalSdkNamespace.BigCommercePaymentsFastlaneSdk
+    | PayPalSdkNamespace.BigCommercePaymentsApms;
+
+type BigCommercePaymentsSdk = NonNullable<PayPalHostWindow[BigCommercePaymentsSdkNamespace]>;
+
+export interface PayPalSdkLoadOptions {
+    clientMetadataId?: string;
+    // The currency of an SDK loaded outside of this loader, see recordExternalBigCommercePaymentsSdk
+    cartCurrencyCode?: string;
+}
 
 export default class PayPalSdkScriptLoader {
     // Set by the load whose script created the SDK; a repeat load of a cached URL doesn't re-run the script.
-    // Static, because each strategy has its own loader instance.
     private static clientMetadataIds = new WeakMap<PayPalSDK, string | undefined>();
+
+    // The script loader doesn't run a URL it loaded before, so these records keep the currency
+    // of each BigCommerce Payments SDK and the SDK each URL created.
+    // Static, because each strategy has its own loader instance.
+    private static sdkCurrencies = new WeakMap<object, string>();
+    private static sdkByScriptSrc = new Map<string, BigCommercePaymentsSdk>();
+    private static externalSdkByCurrency = new Map<string, BigCommercePaymentsSdk>();
 
     private window: PayPalHostWindow;
 
@@ -39,16 +66,10 @@ export default class PayPalSdkScriptLoader {
         storeLanguage: string | undefined,
         initializesOnCheckoutPage?: boolean,
         forceLoad?: boolean,
-        clientMetadataId?: string,
+        { clientMetadataId, cartCurrencyCode = currencyCode }: PayPalSdkLoadOptions = {},
     ): Promise<PayPalSDK> {
-        const namespace = this.isBigCommercePaymentsMethod(paymentMethod.id)
-            ? PayPalSdkNamespace.BigCommercePaymentsPayPalSDK
-            : PayPalSdkNamespace.PayPal;
-
-        const sdkBeforeLoad = getPayPalSdkModule(namespace);
-
-        if (!sdkBeforeLoad || forceLoad) {
-            const paypalSdkScriptConfig = this.getPayPalSdkScriptConfigOrThrow(
+        const getConfig = () =>
+            this.getPayPalSdkScriptConfigOrThrow(
                 paymentMethod,
                 currencyCode,
                 storeLanguage,
@@ -56,20 +77,40 @@ export default class PayPalSdkScriptLoader {
                 clientMetadataId,
             );
 
-            await this.loadPayPalSdk(paypalSdkScriptConfig);
+        if (isBigCommercePaymentsMethod(paymentMethod)) {
+            const { clientMetadataIds } = PayPalSdkScriptLoader;
+            const sdkBeforeLoad = getPayPalSdkModule(
+                PayPalSdkNamespace.BigCommercePaymentsPayPalSDK,
+            );
+
+            // An SDK that is not recorded was loaded outside of this loader, without the id
+            if (sdkBeforeLoad && !clientMetadataIds.has(sdkBeforeLoad)) {
+                clientMetadataIds.set(sdkBeforeLoad, undefined);
+            }
+
+            const bigCommercePaymentsSdk = await this.loadBigCommercePaymentsSdk(
+                PayPalSdkNamespace.BigCommercePaymentsPayPalSDK,
+                currencyCode,
+                cartCurrencyCode,
+                getConfig,
+                forceLoad,
+            );
+
+            if (!clientMetadataIds.has(bigCommercePaymentsSdk)) {
+                clientMetadataIds.set(bigCommercePaymentsSdk, clientMetadataId);
+            }
+
+            return bigCommercePaymentsSdk;
         }
 
-        const paypalSdk = getPayPalSdkModule(namespace);
+        if (!getPayPalSdkModule(PayPalSdkNamespace.PayPal) || forceLoad) {
+            await this.loadPayPalSdk(getConfig());
+        }
+
+        const paypalSdk = getPayPalSdkModule(PayPalSdkNamespace.PayPal);
 
         if (!paypalSdk) {
             throw new PaymentMethodClientUnavailableError();
-        }
-
-        if (
-            paypalSdk !== sdkBeforeLoad &&
-            !PayPalSdkScriptLoader.clientMetadataIds.has(paypalSdk)
-        ) {
-            PayPalSdkScriptLoader.clientMetadataIds.set(paypalSdk, clientMetadataId);
         }
 
         return paypalSdk;
@@ -84,7 +125,31 @@ export default class PayPalSdkScriptLoader {
         currencyCode: string,
         sessionId: string,
         storeLanguage: string | undefined,
+        cartCurrencyCode: string = currencyCode,
     ): Promise<PayPalFastlaneSdk> {
+        if (isBigCommercePaymentsMethod(paymentMethod)) {
+            const sdkBeforeLoad = this.window.bigCommercePaymentsFastlaneSdk;
+            const paypalFastlaneSdk = await this.loadBigCommercePaymentsSdk(
+                PayPalSdkNamespace.BigCommercePaymentsFastlaneSdk,
+                currencyCode,
+                cartCurrencyCode,
+                () =>
+                    this.getPayPalFastlaneSdkConfiguration(
+                        paymentMethod,
+                        currencyCode,
+                        sessionId,
+                        storeLanguage,
+                    ),
+            );
+
+            // The Fastlane instance of the previous SDK can not be used with the new one
+            if (paypalFastlaneSdk !== sdkBeforeLoad) {
+                this.window.bigCommercePaymentsFastlane = undefined;
+            }
+
+            return paypalFastlaneSdk;
+        }
+
         if (!this.window.paypalFastlaneSdk) {
             const config = this.getPayPalFastlaneSdkConfiguration(
                 paymentMethod,
@@ -110,7 +175,7 @@ export default class PayPalSdkScriptLoader {
         initializesOnCheckoutPage?: boolean,
         forceLoad?: boolean,
     ): Promise<PayPalGooglePaySdk> {
-        const namespace = this.isBigCommercePaymentsMethod(paymentMethod.id)
+        const namespace = isBigCommercePaymentsMethod(paymentMethod)
             ? PayPalSdkNamespace.BigCommercePaymentsGooglePay
             : PayPalSdkNamespace.PayPalGooglePay;
 
@@ -139,7 +204,16 @@ export default class PayPalSdkScriptLoader {
         paymentMethod: PaymentMethod<PayPalInitializationData>,
         currencyCode: string,
         storeLanguage: string | undefined,
-    ) {
+    ): Promise<PayPalApmSdk> {
+        if (isBigCommercePaymentsMethod(paymentMethod)) {
+            return this.loadBigCommercePaymentsSdk(
+                PayPalSdkNamespace.BigCommercePaymentsApms,
+                currencyCode,
+                currencyCode,
+                () => this.getPayPalApmSdkConfiguration(paymentMethod, currencyCode, storeLanguage),
+            );
+        }
+
         if (!this.window.paypalApms) {
             const config = this.getPayPalApmSdkConfiguration(
                 paymentMethod,
@@ -179,8 +253,118 @@ export default class PayPalSdkScriptLoader {
         return this.window.paypalMessages;
     }
 
-    private isBigCommercePaymentsMethod(methodId: string): boolean {
-        return methodId.startsWith('bigcommerce_payments');
+    /**
+     *
+     * Loads a BigCommerce Payments SDK when there is none in the requested currency on the page,
+     * or switches back to the one loaded before
+     *
+     */
+    private async loadBigCommercePaymentsSdk<K extends BigCommercePaymentsSdkNamespace>(
+        namespace: K,
+        currencyCode: string,
+        cartCurrencyCode: string,
+        getConfig: () => PayPalSdkConfig,
+        forceLoad?: boolean,
+    ): Promise<NonNullable<PayPalHostWindow[K]>> {
+        this.recordExternalBigCommercePaymentsSdk(namespace, cartCurrencyCode);
+
+        if (forceLoad || this.shouldLoadBigCommercePaymentsSdk(namespace, currencyCode)) {
+            const sdkBeforeLoad = getPayPalSdkModule(namespace);
+            const scriptSrc = await this.loadPayPalSdk(getConfig());
+
+            this.settleLoadedBigCommercePaymentsSdk(
+                namespace,
+                scriptSrc,
+                sdkBeforeLoad,
+                currencyCode,
+            );
+        }
+
+        const paypalSdk = getPayPalSdkModule(namespace);
+
+        if (!paypalSdk) {
+            throw new PaymentMethodClientUnavailableError();
+        }
+
+        return paypalSdk;
+    }
+
+    /**
+     *
+     * An SDK that is not recorded was put on the page by the loaders of the BigCommerce Payments packages
+     * (the customer and the shipping steps), which always load it in the cart currency
+     *
+     */
+    private recordExternalBigCommercePaymentsSdk(
+        namespace: BigCommercePaymentsSdkNamespace,
+        cartCurrencyCode: string,
+    ): void {
+        const { sdkCurrencies, externalSdkByCurrency } = PayPalSdkScriptLoader;
+        const sdkOnPage = getPayPalSdkModule(namespace);
+
+        if (sdkOnPage && !sdkCurrencies.has(sdkOnPage)) {
+            sdkCurrencies.set(sdkOnPage, cartCurrencyCode);
+            externalSdkByCurrency.set(
+                this.getExternalSdkKey(namespace, cartCurrencyCode),
+                sdkOnPage,
+            );
+        }
+    }
+
+    private shouldLoadBigCommercePaymentsSdk(
+        namespace: BigCommercePaymentsSdkNamespace,
+        currencyCode: string,
+    ): boolean {
+        const sdkOnPage = getPayPalSdkModule(namespace);
+
+        return !sdkOnPage || PayPalSdkScriptLoader.sdkCurrencies.get(sdkOnPage) !== currencyCode;
+    }
+
+    /**
+     *
+     * Called right after a script load: leaves the SDK this load should use on the page and records
+     * which URL created it and in which currency
+     *
+     */
+    private settleLoadedBigCommercePaymentsSdk(
+        namespace: BigCommercePaymentsSdkNamespace,
+        scriptSrc: string,
+        sdkBeforeLoad: object | undefined,
+        currencyCode: string,
+    ): void {
+        const { sdkCurrencies, sdkByScriptSrc, externalSdkByCurrency } = PayPalSdkScriptLoader;
+        const sdkOnPage = getPayPalSdkModule(namespace);
+        // Loads can overlap, so an SDK that replaced the earlier one is not always this load's.
+        // The load resolves right after its script runs: an SDK no load has recorded yet
+        // is the one this script created. A recorded one was put there by an overlapping load.
+        const isCreatedByThisLoad =
+            !!sdkOnPage && sdkOnPage !== sdkBeforeLoad && !sdkCurrencies.has(sdkOnPage);
+
+        if (isCreatedByThisLoad) {
+            sdkByScriptSrc.set(scriptSrc, sdkOnPage);
+            sdkCurrencies.set(sdkOnPage, currencyCode);
+
+            return;
+        }
+
+        // A URL loaded before is not run again: switch back to the SDK it created
+        const sdkLoadedBefore =
+            sdkByScriptSrc.get(scriptSrc) ||
+            externalSdkByCurrency.get(this.getExternalSdkKey(namespace, currencyCode));
+
+        if (sdkLoadedBefore) {
+            Object.assign(this.window, { [namespace]: sdkLoadedBefore });
+        } else if (sdkOnPage && sdkCurrencies.get(sdkOnPage) !== currencyCode) {
+            // The script created nothing, and the SDK on the page is in another currency: don't hand it back
+            throw new PaymentMethodClientUnavailableError();
+        }
+    }
+
+    private getExternalSdkKey(
+        namespace: BigCommercePaymentsSdkNamespace,
+        currencyCode: string,
+    ): string {
+        return `${namespace}:${currencyCode}`;
     }
 
     /**
@@ -189,7 +373,7 @@ export default class PayPalSdkScriptLoader {
      *  which loads paypal sdk based on provided configuration
      *
      */
-    private async loadPayPalSdk({ options, attributes }: PayPalSdkConfig): Promise<void> {
+    private async loadPayPalSdk({ options, attributes }: PayPalSdkConfig): Promise<string> {
         const scriptOptions = this.transformConfig<PayPalSdkConfig['options']>(options);
         const scriptAttributes = this.transformConfig<PayPalSdkConfig['attributes']>(attributes);
 
@@ -201,6 +385,8 @@ export default class PayPalSdkScriptLoader {
             async: true,
             attributes: scriptAttributes,
         });
+
+        return scriptSrc;
     }
 
     /**
@@ -296,7 +482,7 @@ export default class PayPalSdkScriptLoader {
                 'data-partner-attribution-id': attributionId,
                 'data-client-token': clientToken,
                 ...(clientMetadataId && { 'data-client-metadata-id': clientMetadataId }),
-                ...(this.isBigCommercePaymentsMethod(id) && {
+                ...(isBigCommercePaymentsMethod(paymentMethod) && {
                     'data-namespace': PayPalSdkNamespace.BigCommercePaymentsPayPalSDK,
                 }),
             },
@@ -316,6 +502,7 @@ export default class PayPalSdkScriptLoader {
         }
 
         const { intent, clientId, merchantId, attributionId } = initializationData;
+        const isBigCommercePayments = isBigCommercePaymentsMethod(paymentMethod);
 
         const locale = transformLocaleToPayPalFormat(storeLanguage);
 
@@ -324,20 +511,24 @@ export default class PayPalSdkScriptLoader {
                 'client-id': clientId,
                 'merchant-id': merchantId,
                 commit: true,
-                components: [
-                    'fastlane',
-                    'buttons',
-                    'payment-fields',
-                    'hosted-fields',
-                    'three-domain-secure',
-                ],
+                components: isBigCommercePayments
+                    ? ['fastlane', 'three-domain-secure']
+                    : [
+                          'fastlane',
+                          'buttons',
+                          'payment-fields',
+                          'hosted-fields',
+                          'three-domain-secure',
+                      ],
                 currency: currencyCode,
                 ...(locale && { locale }),
                 intent,
             },
             attributes: {
                 'data-client-metadata-id': sessionId.replace(/-/g, ''),
-                'data-namespace': PayPalSdkNamespace.PayPalFastlaneSdk,
+                'data-namespace': isBigCommercePayments
+                    ? PayPalSdkNamespace.BigCommercePaymentsFastlaneSdk
+                    : PayPalSdkNamespace.PayPalFastlaneSdk,
                 'data-partner-attribution-id': attributionId,
                 'data-sdk-client-token': clientToken,
             },
@@ -440,7 +631,9 @@ export default class PayPalSdkScriptLoader {
             },
             attributes: {
                 'data-partner-attribution-id': attributionId,
-                'data-namespace': PayPalSdkNamespace.PayPalApms,
+                'data-namespace': isBigCommercePaymentsMethod(paymentMethod)
+                    ? PayPalSdkNamespace.BigCommercePaymentsApms
+                    : PayPalSdkNamespace.PayPalApms,
             },
         };
     }

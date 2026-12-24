@@ -86,6 +86,9 @@ describe('PayPalSdkLoader', () => {
         (window as PayPalHostWindow).paypalApms = undefined;
         (window as PayPalHostWindow).paypalGooglePay = undefined;
         (window as PayPalHostWindow).bigCommercePaymentsGooglePay = undefined;
+        (window as PayPalHostWindow).bigCommercePaymentsFastlaneSdk = undefined;
+        (window as PayPalHostWindow).bigCommercePaymentsFastlane = undefined;
+        (window as PayPalHostWindow).bigCommercePaymentsApms = undefined;
 
         jest.clearAllMocks();
     });
@@ -468,6 +471,84 @@ describe('PayPalSdkLoader', () => {
                 expect(error).toEqual(expectedError);
             }
         });
+
+        describe('when the shopper switches currency', () => {
+            const hostWindow: PayPalHostWindow = window;
+            let bigCommercePaymentsMethod: PaymentMethod;
+
+            beforeEach(() => {
+                bigCommercePaymentsMethod = { ...paymentMethod, id: 'bigcommerce_payments' };
+            });
+
+            // Loaded SDKs are recorded across tests by URL: each test uses currencies no other test loads
+            const mockSdkPerCurrency = (sdks: Record<string, PayPalSDK>, isCached = false) => {
+                const loadedSrcs = new Set<string>();
+
+                jest.spyOn(loader, 'loadScript').mockImplementation((src: string) => {
+                    // Like the script loader: a URL loaded before is not run again
+                    if (!isCached || !loadedSrcs.has(src)) {
+                        loadedSrcs.add(src);
+
+                        const currency = new URL(src).searchParams.get('currency') || '';
+
+                        hostWindow.paypal = sdks[currency];
+                        hostWindow.bigCommercePaymentsPayPalSDK = sdks[currency];
+                    }
+
+                    return Promise.resolve();
+                });
+            };
+
+            it('loads the BigCommerce Payments SDK again in the new currency', async () => {
+                const audSdk = getPayPalSDKMock();
+                const cadSdk = getPayPalSDKMock();
+
+                mockSdkPerCurrency({ AUD: audSdk, CAD: cadSdk });
+
+                expect(await subject.getPayPalSDK(bigCommercePaymentsMethod, 'AUD', 'en-US')).toBe(
+                    audSdk,
+                );
+                expect(await subject.getPayPalSDK(bigCommercePaymentsMethod, 'CAD', 'en-US')).toBe(
+                    cadSdk,
+                );
+                expect(loader.loadScript).toHaveBeenCalledTimes(2);
+            });
+
+            it('keeps the BigCommerce Payments SDK loaded for the same currency', async () => {
+                mockSdkPerCurrency({ JPY: getPayPalSDKMock() });
+
+                await subject.getPayPalSDK(bigCommercePaymentsMethod, 'JPY', 'en-US');
+                await subject.getPayPalSDK(bigCommercePaymentsMethod, 'JPY', 'en-US');
+
+                expect(loader.loadScript).toHaveBeenCalledTimes(1);
+            });
+
+            it('switches back to the BigCommerce Payments SDK of a currency loaded before', async () => {
+                const mxnSdk = getPayPalSDKMock();
+                const brlSdk = getPayPalSDKMock();
+
+                mockSdkPerCurrency({ MXN: mxnSdk, BRL: brlSdk }, true);
+
+                await subject.getPayPalSDK(bigCommercePaymentsMethod, 'MXN', 'en-US');
+                await subject.getPayPalSDK(bigCommercePaymentsMethod, 'BRL', 'en-US');
+
+                expect(await subject.getPayPalSDK(bigCommercePaymentsMethod, 'MXN', 'en-US')).toBe(
+                    mxnSdk,
+                );
+                expect(hostWindow.bigCommercePaymentsPayPalSDK).toBe(mxnSdk);
+            });
+
+            it('does not load the PayPal Commerce SDK again for another currency', async () => {
+                const nzdSdk = getPayPalSDKMock();
+
+                mockSdkPerCurrency({ NZD: nzdSdk, SGD: getPayPalSDKMock() });
+
+                await subject.getPayPalSDK(paymentMethod, 'NZD', 'en-US');
+
+                expect(await subject.getPayPalSDK(paymentMethod, 'SGD', 'en-US')).toBe(nzdSdk);
+                expect(loader.loadScript).toHaveBeenCalledTimes(1);
+            });
+        });
     });
 
     describe('#getPayPalFastlaneSdk()', () => {
@@ -747,17 +828,27 @@ describe('PayPalSdkLoader', () => {
     describe('#getClientMetadataId()', () => {
         const hostWindow: PayPalHostWindow = window;
 
-        const loadCards = (clientMetadataId?: string) =>
-            subject.getPayPalSDK(
-                { ...paymentMethod, id: 'bigcommerce_payments_creditcards' },
-                'USD',
-                undefined,
-                true,
-                true,
+        let cardsMethod: PaymentMethod;
+        let clientId = 0;
+
+        const loadCards = (clientMetadataId?: string, currency = 'USD') =>
+            subject.getPayPalSDK(cardsMethod, currency, undefined, true, true, {
                 clientMetadataId,
-            );
+                cartCurrencyCode: 'USD',
+            });
 
         beforeEach(() => {
+            // SDKs are recorded by url for the whole page, so each test has urls of its own
+            clientId += 1;
+            cardsMethod = {
+                ...paymentMethod,
+                id: 'bigcommerce_payments_creditcards',
+                initializationData: {
+                    ...paymentMethod.initializationData,
+                    clientId: `cards${clientId}`,
+                },
+            };
+
             // As the real script loader does, runs the script of each url only once
             const scripts: Record<string, Promise<void>> = {};
 
@@ -816,14 +907,197 @@ describe('PayPalSdkLoader', () => {
         });
 
         it('returns undefined for an sdk that another loader put on the page', async () => {
-            await loadCards();
+            const externalSdk = getPayPalSDKMock();
 
+            hostWindow.bigCommercePaymentsPayPalSDK = externalSdk;
+            jest.spyOn(loader, 'loadScript').mockResolvedValue(undefined);
+
+            expect(await loadCards('cartA')).toBe(externalSdk);
+            expect(subject.getClientMetadataId(externalSdk)).toBeUndefined();
+        });
+
+        it('keeps the client metadata id of each sdk when the shopper switches the currency', async () => {
             const externalSdk = getPayPalSDKMock();
 
             hostWindow.bigCommercePaymentsPayPalSDK = externalSdk;
 
+            const plnSdk = await loadCards('cartA', 'PLN');
+
+            // The url of the external sdk was already loaded, so its script doesn't run again
+            jest.spyOn(loader, 'loadScript').mockResolvedValue(undefined);
+
             expect(await loadCards('cartA')).toBe(externalSdk);
             expect(subject.getClientMetadataId(externalSdk)).toBeUndefined();
+            expect(await loadCards('cartB', 'PLN')).toBe(plnSdk);
+            expect(subject.getClientMetadataId(plnSdk)).toBe('cartA');
+        });
+    });
+
+    describe('BigCommerce Payments SDKs in the currency the shopper pays in', () => {
+        const hostWindow: PayPalHostWindow = window;
+        let bcpMethod: PaymentMethod;
+        let fastlaneMethod: PaymentMethod;
+        let apmMethod: PaymentMethod;
+        let clientId = 0;
+
+        // As the real script loader does, runs the script of each url only once
+        const mockScriptLoads = () => {
+            const loadedUrls = new Set<string>();
+
+            jest.spyOn(loader, 'loadScript').mockImplementation((url, options) => {
+                if (!loadedUrls.has(url)) {
+                    loadedUrls.add(url);
+
+                    const namespace = options?.attributes?.['data-namespace'] || '';
+                    const sdks: Record<string, object> = {
+                        bigCommercePaymentsPayPalSDK: getPayPalSDKMock(),
+                        bigCommercePaymentsFastlaneSdk: getPayPalFastlaneSdk(),
+                        bigCommercePaymentsApms: { Buttons: jest.fn(), PaymentFields: jest.fn() },
+                    };
+
+                    Object.assign(window, { [namespace]: sdks[namespace] });
+                }
+
+                return Promise.resolve();
+            });
+        };
+
+        beforeEach(() => {
+            // SDKs are recorded by url for the whole page, so each test has urls of its own
+            clientId += 1;
+
+            const initializationData = {
+                ...paymentMethod.initializationData,
+                clientId: `client${clientId}`,
+            };
+
+            bcpMethod = { ...paymentMethod, id: 'bigcommerce_payments', initializationData };
+            fastlaneMethod = { ...bcpMethod, id: 'bigcommerce_payments_fastlane' };
+            apmMethod = {
+                ...bcpMethod,
+                id: 'oxxo',
+                gateway: 'bigcommerce_payments_apms',
+            };
+
+            mockScriptLoads();
+        });
+
+        it('loads the fastlane sdk of BigCommerce Payments', async () => {
+            await subject.getPayPalFastlaneSdk(fastlaneMethod, 'USD', sessionId, undefined);
+
+            expect(loader.loadScript).toHaveBeenCalledWith(
+                `https://www.paypal.com/sdk/js?client-id=client${clientId}&merchant-id=JTS4DY7XFSQZE&commit=true&components=fastlane%2Cthree-domain-secure&currency=USD&intent=capture`,
+                {
+                    async: true,
+                    attributes: {
+                        'data-client-metadata-id': expectedSessionId,
+                        'data-namespace': 'bigCommercePaymentsFastlaneSdk',
+                        'data-partner-attribution-id': '1123JLKJASD12',
+                        'data-sdk-client-token': 'asdcvY7XFSQasd',
+                    },
+                },
+            );
+        });
+
+        it.each<[string, (currency: string) => Promise<object>]>([
+            [
+                'paypal',
+                (currency) => subject.getPayPalSDK(bcpMethod, currency, undefined, true, false),
+            ],
+            [
+                'fastlane',
+                (currency) =>
+                    subject.getPayPalFastlaneSdk(fastlaneMethod, currency, sessionId, undefined),
+            ],
+            ['APMs', (currency) => subject.getPayPalApmsSdk(apmMethod, currency, undefined)],
+        ])('loads the %s sdk once for each currency and switches back', async (_, load) => {
+            const usdSdk = await load('USD');
+
+            expect(await load('USD')).toBe(usdSdk);
+            expect(loader.loadScript).toHaveBeenCalledTimes(1);
+
+            const plnSdk = await load('PLN');
+
+            expect(plnSdk).not.toBe(usdSdk);
+            expect(await load('USD')).toBe(usdSdk);
+            expect(await load('PLN')).toBe(plnSdk);
+        });
+
+        it.each<[string, (currency: string) => Promise<object>]>([
+            ['paypal', (currency) => subject.getPayPalSDK(bcpMethod, currency, undefined)],
+            [
+                'fastlane',
+                (currency) =>
+                    subject.getPayPalFastlaneSdk(fastlaneMethod, currency, sessionId, undefined),
+            ],
+            ['APMs', (currency) => subject.getPayPalApmsSdk(apmMethod, currency, undefined)],
+        ])('throws instead of using the %s sdk of the previous currency', async (_, load) => {
+            await load('USD');
+
+            jest.spyOn(loader, 'loadScript').mockResolvedValue(undefined);
+
+            await expect(load('PLN')).rejects.toBeInstanceOf(PaymentMethodClientUnavailableError);
+        });
+
+        describe('when the customer step loaded the sdk with the BigCommerce Payments loader', () => {
+            const loadInCurrency = (currency: string) =>
+                subject.getPayPalSDK(bcpMethod, currency, undefined, true, false, {
+                    cartCurrencyCode: 'USD',
+                });
+
+            it('uses it in the cart currency', async () => {
+                const customerStepSdk = getPayPalSDKMock();
+
+                hostWindow.bigCommercePaymentsPayPalSDK = customerStepSdk;
+
+                expect(await loadInCurrency('USD')).toBe(customerStepSdk);
+                expect(loader.loadScript).not.toHaveBeenCalled();
+            });
+
+            it('loads the sdk in the shopper currency', async () => {
+                const customerStepSdk = getPayPalSDKMock();
+
+                hostWindow.bigCommercePaymentsPayPalSDK = customerStepSdk;
+
+                expect(await loadInCurrency('PLN')).not.toBe(customerStepSdk);
+                expect(loader.loadScript).toHaveBeenCalledTimes(1);
+            });
+
+            it('switches back to it when its url was already loaded', async () => {
+                const customerStepSdk = getPayPalSDKMock();
+
+                hostWindow.bigCommercePaymentsPayPalSDK = customerStepSdk;
+
+                await loadInCurrency('PLN');
+
+                jest.spyOn(loader, 'loadScript').mockResolvedValue(undefined);
+
+                expect(await loadInCurrency('USD')).toBe(customerStepSdk);
+                expect(hostWindow.bigCommercePaymentsPayPalSDK).toBe(customerStepSdk);
+            });
+        });
+
+        describe('fastlane instance', () => {
+            const loadInCurrency = (currency: string) =>
+                subject.getPayPalFastlaneSdk(fastlaneMethod, currency, sessionId, undefined, 'USD');
+
+            beforeEach(async () => {
+                hostWindow.bigCommercePaymentsFastlaneSdk = paypalFastlaneSdk;
+                hostWindow.bigCommercePaymentsFastlane = await paypalFastlaneSdk.Fastlane();
+            });
+
+            it('is kept with the sdk the customer step loaded', async () => {
+                const paypalFastlane = hostWindow.bigCommercePaymentsFastlane;
+
+                expect(await loadInCurrency('USD')).toBe(paypalFastlaneSdk);
+                expect(hostWindow.bigCommercePaymentsFastlane).toBe(paypalFastlane);
+            });
+
+            it('is dropped when the sdk of another currency is loaded', async () => {
+                await loadInCurrency('PLN');
+
+                expect(hostWindow.bigCommercePaymentsFastlane).toBeUndefined();
+            });
         });
     });
 });

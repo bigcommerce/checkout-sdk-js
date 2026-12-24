@@ -7,3 +7,6 @@ export { default as isPaypalFastlaneRequestError } from './is-paypal-fastlane-re
 export { default as transformLocaleToPayPalFormat } from './transform-locale-to-paypal-format';
 export { default as getPayPalSdkModule } from './get-paypal-sdk-module';
 export { default as getPayPalFastlaneLocale } from './get-paypal-fastlane-locale';
+export { default as isBigCommercePaymentsMethod } from './is-bigcommerce-payments-method';
+export { default as convertToShopperCurrency } from './convert-to-shopper-currency';
+export { default as getSelectedShopperCurrencyOffer } from './get-selected-shopper-currency-offer';

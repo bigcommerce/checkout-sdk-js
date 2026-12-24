@@ -5,6 +5,7 @@ import {
 import { CookieStorage } from '@bigcommerce/checkout-sdk/storage';
 
 import { getPayPalFastlaneAuthenticationResultMock, getPayPalFastlaneSdk } from './mocks';
+import { PayPalSdkNamespace } from './paypal-constants';
 import PaypalFastlaneUtils from './paypal-fastlane-utils';
 import {
     PayPalFastlaneAuthenticationState,
@@ -67,6 +68,7 @@ describe('PayPalFastlaneUtils', () => {
 
     afterEach(() => {
         (window as PayPalHostWindow).paypalFastlane = undefined;
+        (window as PayPalHostWindow).bigCommercePaymentsFastlane = undefined;
 
         jest.resetAllMocks();
         jest.restoreAllMocks();
@@ -90,6 +92,31 @@ describe('PayPalFastlaneUtils', () => {
 
             expect(window.localStorage.setItem).toHaveBeenCalledWith('fastlaneEnv', 'sandbox');
             expect(window.localStorage.setItem).toHaveBeenCalledWith('axoEnv', 'sandbox');
+        });
+    });
+
+    describe('#hasPayPalFastlane', () => {
+        it('returns whether fastlane is initialized', async () => {
+            expect(subject.hasPayPalFastlane()).toBe(false);
+
+            await subject.initializePayPalFastlane(paypalFastlaneSdk, false);
+
+            expect(subject.hasPayPalFastlane()).toBe(true);
+        });
+
+        it('keeps the fastlane of BigCommerce Payments apart', async () => {
+            const bcpSubject = new PaypalFastlaneUtils(
+                PayPalSdkNamespace.BigCommercePaymentsFastlane,
+            );
+
+            const paypalFastlane = await bcpSubject.initializePayPalFastlane(
+                paypalFastlaneSdk,
+                false,
+            );
+
+            expect((window as PayPalHostWindow).bigCommercePaymentsFastlane).toBe(paypalFastlane);
+            expect(bcpSubject.getPayPalFastlaneOrThrow()).toBe(paypalFastlane);
+            expect(subject.hasPayPalFastlane()).toBe(false);
         });
     });
 
