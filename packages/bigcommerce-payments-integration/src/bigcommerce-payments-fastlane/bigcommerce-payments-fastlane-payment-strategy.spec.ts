@@ -21,6 +21,7 @@ import {
     PaymentIntegrationService,
     PaymentMethod,
     PaymentMethodInvalidError,
+    PaymentProviderCustomer,
     UntrustedShippingCardVerificationType,
 } from '@bigcommerce/checkout-sdk/payment-integration-api';
 import {
@@ -29,6 +30,7 @@ import {
     getConfig,
     getCustomer,
     getGuestCustomer,
+    getOrder,
     PaymentIntegrationServiceMock,
 } from '@bigcommerce/checkout-sdk/payment-integrations-test-utils';
 
@@ -67,7 +69,7 @@ describe('BigCommercePaymentsFastlanePaymentStrategy', () => {
 
     const bcAddressMock = {
         id: 1,
-        type: 'type',
+        type: 'paypal-address' as const,
         address1: 'addressLine1',
         address2: 'addressLine2',
         city: 'addressCity',
@@ -99,6 +101,26 @@ describe('BigCommercePaymentsFastlanePaymentStrategy', () => {
         type: card,
         untrustedShippingCardVerificationMode: UntrustedShippingCardVerificationType.PAN,
     };
+
+    const shopperCurrencyOffer = {
+        currency: 'GBP',
+        exchangeRate: '0.79',
+        fxId: 'fx-gbp',
+        expiryTime: '2026-12-31T00:00:00Z',
+        countryCode: 'GB',
+        isSelected: true,
+        hasShopperChoice: true,
+    };
+
+    const getPaymentMethodWithOffer = (
+        offer: typeof shopperCurrencyOffer | null = shopperCurrencyOffer,
+    ): PaymentMethod => ({
+        ...paymentMethod,
+        initializationData: {
+            ...paymentMethod.initializationData,
+            shopperCurrencyOffer: offer,
+        },
+    });
 
     beforeEach(async () => {
         paypalFastlaneSdk = getPayPalFastlaneSdk();
@@ -160,6 +182,10 @@ describe('BigCommercePaymentsFastlanePaymentStrategy', () => {
             paypalFastlane,
         );
         jest.spyOn(bigCommercePaymentsFastlaneUtils, 'initializePayPalFastlane');
+        jest.spyOn(
+            bigCommercePaymentsFastlaneUtils,
+            'isPayPalFastlaneFromOtherSdk',
+        ).mockReturnValue(false);
         jest.spyOn(bigCommercePaymentsFastlaneUtils, 'getStorageSessionId').mockReturnValue(
             cart.id,
         );
@@ -300,6 +326,122 @@ describe('BigCommercePaymentsFastlanePaymentStrategy', () => {
                 cart.currency.code,
                 cart.id,
             );
+        });
+
+        it('loads paypal fastlane sdk in the currency the shopper chose to pay in', async () => {
+            const method = getPaymentMethodWithOffer();
+
+            jest.spyOn(
+                paymentIntegrationService.getState(),
+                'getPaymentMethodOrThrow',
+            ).mockReturnValue(method);
+
+            await strategy.initialize(initializationOptions);
+
+            expect(bigCommercePaymentsSdk.getPayPalFastlaneSdk).toHaveBeenCalledWith(
+                method,
+                'GBP',
+                cart.id,
+            );
+        });
+
+        it.each([
+            ['is not selected', { ...shopperCurrencyOffer, isSelected: false }],
+            ['is null', null],
+        ])('loads paypal fastlane sdk in the cart currency when the offer %s', async (_, offer) => {
+            const method = getPaymentMethodWithOffer(offer);
+
+            jest.spyOn(
+                paymentIntegrationService.getState(),
+                'getPaymentMethodOrThrow',
+            ).mockReturnValue(method);
+
+            await strategy.initialize(initializationOptions);
+
+            expect(bigCommercePaymentsSdk.getPayPalFastlaneSdk).toHaveBeenCalledWith(
+                method,
+                cart.currency.code,
+                cart.id,
+            );
+        });
+
+        it('loads paypal fastlane sdk in the currency chosen for PayPal when fastlane has no offer data', async () => {
+            jest.spyOn(paymentIntegrationService.getState(), 'getPaymentMethod').mockImplementation(
+                (id) => (id === 'bigcommerce_payments' ? getPaymentMethodWithOffer() : undefined),
+            );
+
+            await strategy.initialize(initializationOptions);
+
+            expect(bigCommercePaymentsSdk.getPayPalFastlaneSdk).toHaveBeenCalledWith(
+                paymentMethod,
+                'GBP',
+                cart.id,
+            );
+        });
+
+        describe('when the sdk was loaded again in another currency', () => {
+            const mockPaymentProviderCustomer = (
+                authenticationState: PayPalFastlaneAuthenticationState,
+            ) => {
+                let paymentProviderCustomer: PaymentProviderCustomer = {
+                    authenticationState,
+                    addresses: [bcAddressMock],
+                    instruments: [bcCardMock],
+                };
+
+                jest.spyOn(
+                    paymentIntegrationService.getState(),
+                    'getPaymentProviderCustomer',
+                ).mockImplementation(() => paymentProviderCustomer);
+                jest.spyOn(
+                    paymentIntegrationService,
+                    'updatePaymentProviderCustomer',
+                ).mockImplementation((update) => {
+                    paymentProviderCustomer = { ...paymentProviderCustomer, ...update };
+
+                    return Promise.resolve(paymentIntegrationService.getState());
+                });
+            };
+
+            beforeEach(() => {
+                jest.spyOn(
+                    bigCommercePaymentsFastlaneUtils,
+                    'isPayPalFastlaneFromOtherSdk',
+                ).mockReturnValue(true);
+            });
+
+            it('drops the cards of the previous sdk and authenticates the customer again', async () => {
+                mockPaymentProviderCustomer(PayPalFastlaneAuthenticationState.SUCCEEDED);
+
+                await strategy.initialize(initializationOptions);
+
+                expect(
+                    paymentIntegrationService.updatePaymentProviderCustomer,
+                ).toHaveBeenNthCalledWith(1, {
+                    authenticationState: undefined,
+                    addresses: [bcAddressMock],
+                    instruments: [],
+                });
+                expect(
+                    bigCommercePaymentsFastlaneUtils.triggerAuthenticationFlowOrThrow,
+                ).toHaveBeenCalledWith(customerContextId);
+            });
+
+            it.each([
+                PayPalFastlaneAuthenticationState.CANCELED,
+                PayPalFastlaneAuthenticationState.UNRECOGNIZED,
+            ])('does not authenticate the customer again when they are %s', async (state) => {
+                mockPaymentProviderCustomer(state);
+
+                await strategy.initialize(initializationOptions);
+
+                expect(
+                    paymentIntegrationService.updatePaymentProviderCustomer,
+                ).not.toHaveBeenCalled();
+                expect(
+                    bigCommercePaymentsFastlaneUtils.lookupCustomerOrThrow,
+                ).not.toHaveBeenCalled();
+            });
         });
 
         it('initializes paypal fastlane in production mode', async () => {
@@ -690,6 +832,41 @@ describe('BigCommercePaymentsFastlanePaymentStrategy', () => {
                 expect(
                     bigCommerceFastlaneSdkMock.ThreeDomainSecureClient.isEligible,
                 ).toHaveBeenCalled();
+            });
+
+            it.each([
+                [
+                    'the currency and amount the shopper pays',
+                    shopperCurrencyOffer,
+                    { amount: '150.10', currency: 'GBP' },
+                ],
+                [
+                    'the cart currency and order amount when the offer is not selected',
+                    { ...shopperCurrencyOffer, isSelected: false },
+                    { amount: '190.00', currency: cart.currency.code },
+                ],
+            ])('verifies %s', async (_, offer, expected) => {
+                const isEligible = jest.fn().mockResolvedValue(false);
+
+                jest.spyOn(bigCommercePaymentsSdk, 'getPayPalFastlaneSdk').mockResolvedValue({
+                    ...paypalFastlaneSdk,
+                    ThreeDomainSecureClient: { ...threeDomainSecureComponentMock, isEligible },
+                });
+                jest.spyOn(
+                    paymentIntegrationService.getState(),
+                    'getPaymentMethodOrThrow',
+                ).mockReturnValue({
+                    ...getPaymentMethodWithOffer(offer),
+                    config: { is3dsEnabled: true },
+                });
+                jest.spyOn(paymentIntegrationService.getState(), 'getOrderOrThrow').mockReturnValue(
+                    { ...getOrder(), orderAmount: 190 },
+                );
+
+                await strategy.initialize(initializationOptions);
+                await strategy.execute(executeOptions);
+
+                expect(isEligible).toHaveBeenCalledWith(expect.objectContaining(expected));
             });
 
             it('prevent 3D Secure Verification when experiment is disabled', async () => {

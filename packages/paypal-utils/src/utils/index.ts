@@ -7,3 +7,9 @@ export { default as isPaypalFastlaneRequestError } from './is-paypal-fastlane-re
 export { default as transformLocaleToPayPalFormat } from './transform-locale-to-paypal-format';
 export { default as getPayPalSdkModule } from './get-paypal-sdk-module';
 export { default as getPayPalFastlaneLocale } from './get-paypal-fastlane-locale';
+export { default as isBigCommercePaymentsMethod } from './is-bigcommerce-payments-method';
+export {
+    getBigCommercePaymentsSdkCurrency,
+    settleLoadedBigCommercePaymentsSdk,
+    shouldLoadBigCommercePaymentsSdk,
+} from './bigcommerce-payments-sdk-currency';
