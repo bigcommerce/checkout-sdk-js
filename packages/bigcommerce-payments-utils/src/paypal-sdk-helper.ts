@@ -10,11 +10,13 @@ import {
 import {
     BigCommercePaymentsInitializationData,
     FundingType,
+    PayPalApmSdk,
     PayPalFastlaneSdk,
     PayPalGooglePaySdk,
     PayPalHostWindow,
     PayPalMessagesSdk,
     PayPalSdkConfig,
+    PayPalSdksInCurrency,
 } from './bigcommerce-payments-types';
 
 export default class PayPalSdkHelper {
@@ -29,21 +31,9 @@ export default class PayPalSdkHelper {
         currencyCode: string,
         sessionId: string,
     ): Promise<PayPalFastlaneSdk> {
-        if (!this.window.bigCommercePaymentsFastlaneSdk) {
-            const config = this.getPayPalFastlaneSdkConfiguration(
-                paymentMethod,
-                currencyCode,
-                sessionId,
-            );
-
-            await this.loadPayPalSdk(config);
-
-            if (!this.window.bigCommercePaymentsFastlaneSdk) {
-                throw new PaymentMethodClientUnavailableError();
-            }
-        }
-
-        return this.window.bigCommercePaymentsFastlaneSdk;
+        return this.getPayPalSdkInCurrency('bigCommercePaymentsFastlaneSdk', currencyCode, () =>
+            this.getPayPalFastlaneSdkConfiguration(paymentMethod, currencyCode, sessionId),
+        );
     }
 
     async getPayPalGooglePaySdk(
@@ -72,18 +62,10 @@ export default class PayPalSdkHelper {
     async getPayPalApmsSdk(
         paymentMethod: PaymentMethod<BigCommercePaymentsInitializationData>,
         currencyCode: string,
-    ) {
-        if (!this.window.bigCommercePaymentsApms) {
-            const config = this.getPayPalApmSdkConfiguration(paymentMethod, currencyCode);
-
-            await this.loadPayPalSdk(config);
-
-            if (!this.window.bigCommercePaymentsApms) {
-                throw new PaymentMethodClientUnavailableError();
-            }
-        }
-
-        return this.window.bigCommercePaymentsApms;
+    ): Promise<PayPalApmSdk> {
+        return this.getPayPalSdkInCurrency('bigCommercePaymentsApms', currencyCode, () =>
+            this.getPayPalApmSdkConfiguration(paymentMethod, currencyCode),
+        );
     }
 
     async getPayPalMessages(
@@ -104,6 +86,49 @@ export default class PayPalSdkHelper {
         }
 
         return this.window.bigCommercePaymentsMessages;
+    }
+
+    /**
+     *
+     * Loads the SDK of the currency, or switches back to the one loaded before: the script loader
+     * does not run a loaded script again
+     *
+     */
+    private async getPayPalSdkInCurrency<K extends keyof PayPalSdksInCurrency>(
+        namespace: K,
+        currencyCode: string,
+        getConfig: () => PayPalSdkConfig,
+    ): Promise<NonNullable<PayPalSdksInCurrency[K]>> {
+        const hostWindow: PayPalSdksInCurrency = this.window;
+        const loadedSdk =
+            this.window.bigCommercePaymentsSdksByCurrency?.[currencyCode]?.[namespace];
+
+        if (loadedSdk) {
+            hostWindow[namespace] = loadedSdk;
+
+            return loadedSdk;
+        }
+
+        const otherCurrencySdk = hostWindow[namespace];
+
+        await this.loadPayPalSdk(getConfig());
+
+        const paypalSdk = hostWindow[namespace];
+
+        // The SDK of another currency must not be used when the script did not create a new one
+        if (!paypalSdk || paypalSdk === otherCurrencySdk) {
+            throw new PaymentMethodClientUnavailableError();
+        }
+
+        this.window.bigCommercePaymentsSdksByCurrency = {
+            ...this.window.bigCommercePaymentsSdksByCurrency,
+            [currencyCode]: {
+                ...this.window.bigCommercePaymentsSdksByCurrency?.[currencyCode],
+                [namespace]: paypalSdk,
+            },
+        };
+
+        return paypalSdk;
     }
 
     /**

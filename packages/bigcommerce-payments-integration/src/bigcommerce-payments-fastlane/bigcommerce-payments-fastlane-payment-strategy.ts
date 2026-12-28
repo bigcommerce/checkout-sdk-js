@@ -1,7 +1,10 @@
 import {
     BigCommercePaymentsFastlaneUtils,
     BigCommercePaymentsInitializationData,
+    BigCommercePaymentsShopperCurrencyOffer,
+    convertToShopperCurrency,
     getFastlaneStyles,
+    getSelectedShopperCurrencyOffer,
     isBigcommerceFastlaneRequestError,
     isPayPalFastlaneCustomer,
     PayPalFastlaneAuthenticationState,
@@ -113,7 +116,7 @@ export default class BigCommercePaymentsFastlanePaymentStrategy implements Payme
 
         this.paypalFastlaneSdk = await this.bigCommercePaymentsSdk.getPayPalFastlaneSdk(
             paymentMethod,
-            cart.currency.code,
+            this.getSelectedShopperCurrencyOffer(methodId)?.currency || cart.currency.code,
             cart.id,
         );
 
@@ -125,6 +128,14 @@ export default class BigCommercePaymentsFastlanePaymentStrategy implements Payme
             paypalFastlaneStyling,
             bigcommerce_payments_fastlane?.styles,
         );
+
+        if (
+            this.bigCommercePaymentsFastlaneUtils.isPayPalFastlaneFromOtherSdk(
+                this.paypalFastlaneSdk,
+            )
+        ) {
+            await this.resetPayPalAuthentication();
+        }
 
         await this.bigCommercePaymentsFastlaneUtils.initializePayPalFastlane(
             this.paypalFastlaneSdk,
@@ -224,6 +235,29 @@ export default class BigCommercePaymentsFastlanePaymentStrategy implements Payme
         }
 
         return !paypalFastlaneCustomer?.authenticationState && paypalFastlaneSessionId === cart.id;
+    }
+
+    /**
+     * The cards of an authenticated customer belong to the Fastlane instance they were loaded with.
+     * Without them and the authentication state the customer is authenticated again with the new one,
+     * the same way as after a page refresh
+     */
+    private async resetPayPalAuthentication(): Promise<void> {
+        const paymentProviderCustomer = this.paymentIntegrationService
+            .getState()
+            .getPaymentProviderCustomer();
+
+        if (
+            isPayPalFastlaneCustomer(paymentProviderCustomer) &&
+            paymentProviderCustomer.authenticationState ===
+                PayPalFastlaneAuthenticationState.SUCCEEDED
+        ) {
+            await this.paymentIntegrationService.updatePaymentProviderCustomer({
+                ...paymentProviderCustomer,
+                authenticationState: undefined,
+                instruments: [],
+            });
+        }
     }
 
     private async runPayPalAuthenticationFlowOrThrow(methodId: string): Promise<void> {
@@ -436,9 +470,21 @@ export default class BigCommercePaymentsFastlanePaymentStrategy implements Payme
             throw new PaymentMethodClientUnavailableError();
         }
 
+        // The bank confirms the amount and the currency PayPal charges
+        const offer = this.getSelectedShopperCurrencyOffer(this.methodId);
+        const paymentAmount = offer
+            ? {
+                  amount: convertToShopperCurrency(
+                      order.orderAmount,
+                      offer.exchangeRate,
+                      offer.currency,
+                  ),
+                  currency: offer.currency,
+              }
+            : { amount: order.orderAmount.toFixed(2), currency: cart.currency.code };
+
         const threeDomainSecureParameters = {
-            amount: order.orderAmount.toFixed(2),
-            currency: cart.currency.code,
+            ...paymentAmount,
             nonce,
             threeDSRequested: this.threeDSVerificationMethod === TDSecureVerificationMethod.Always,
             transactionContext: {
@@ -486,6 +532,25 @@ export default class BigCommercePaymentsFastlanePaymentStrategy implements Payme
         }
 
         return nonce;
+    }
+
+    /**
+     *
+     * The currency the shopper chose to pay in instead of the cart one
+     *
+     */
+    private getSelectedShopperCurrencyOffer(
+        methodId?: string,
+    ): BigCommercePaymentsShopperCurrencyOffer | undefined {
+        if (!methodId) {
+            return undefined;
+        }
+
+        const state = this.paymentIntegrationService.getState();
+        const { initializationData } =
+            state.getPaymentMethodOrThrow<BigCommercePaymentsInitializationData>(methodId);
+
+        return getSelectedShopperCurrencyOffer(state, initializationData?.shopperCurrencyOffer);
     }
 
     /**

@@ -241,6 +241,88 @@ describe('BigCommercePaymentsAlternativeMethodsPaymentStrategy', () => {
                 'USD',
             );
         });
+
+        describe('when the shopper can choose the currency', () => {
+            const getOffer = (currency: string, isSelected: boolean) => ({
+                currency,
+                exchangeRate: '3.59',
+                isSelected,
+            });
+
+            const mockPayPalMethodOffer = (shopperCurrencyOffer: unknown) => {
+                const method = getBigCommercePaymentsPaymentMethod();
+
+                jest.spyOn(
+                    paymentIntegrationService.getState(),
+                    'getPaymentMethod',
+                ).mockImplementation((methodId) =>
+                    methodId === 'bigcommerce_payments'
+                        ? {
+                              ...method,
+                              initializationData: {
+                                  ...method.initializationData,
+                                  shopperCurrencyOffer,
+                              },
+                          }
+                        : undefined,
+                );
+            };
+
+            it.each([
+                ['the chosen currency', getOffer('PLN', true), undefined, 'PLN'],
+                ['the cart currency when it is chosen', getOffer('PLN', false), undefined, 'USD'],
+                [
+                    'the currency chosen for PayPal when the APM has no offer data',
+                    undefined,
+                    getOffer('PLN', true),
+                    'PLN',
+                ],
+                [
+                    'the cart currency when nothing is offered for the APM',
+                    null,
+                    getOffer('PLN', true),
+                    'USD',
+                ],
+            ])('loads paypal sdk in %s', async (_, apmOffer, paypalOffer, expectedCurrency) => {
+                paymentMethod.initializationData.shopperCurrencyOffer = apmOffer;
+                mockPayPalMethodOffer(paypalOffer);
+
+                await strategy.initialize(initializationOptions);
+
+                expect(bigCommercePaymentsSdkHelper.getPayPalApmsSdk).toHaveBeenCalledWith(
+                    paymentMethod,
+                    expectedCurrency,
+                );
+            });
+
+            it('renders the button and the fields with the sdk of the new currency after a change', async () => {
+                const plnSdk = getPayPalSDKMock();
+                const render = jest.fn();
+
+                jest.spyOn(plnSdk, 'PaymentFields');
+                jest.spyOn(plnSdk, 'Buttons').mockReturnValue({
+                    isEligible: jest.fn(() => true),
+                    render,
+                    close: jest.fn(),
+                });
+
+                paymentMethod.initializationData.shouldRenderFields = true;
+                paymentMethod.initializationData.shopperCurrencyOffer = getOffer('PLN', false);
+
+                await strategy.initialize(initializationOptions);
+                await strategy.deinitialize();
+
+                paymentMethod.initializationData.shopperCurrencyOffer = getOffer('PLN', true);
+                jest.spyOn(bigCommercePaymentsSdkHelper, 'getPayPalApmsSdk').mockResolvedValue(
+                    plnSdk,
+                );
+
+                await strategy.initialize(initializationOptions);
+
+                expect(render).toHaveBeenCalledWith(defaultContainerId);
+                expect(plnSdk.PaymentFields).toHaveBeenCalledTimes(1);
+            });
+        });
     });
 
     describe('#renderButton()', () => {
