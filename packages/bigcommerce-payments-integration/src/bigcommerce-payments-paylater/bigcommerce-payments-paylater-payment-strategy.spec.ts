@@ -309,7 +309,7 @@ describe('BigCommercePaymentsPayLaterPaymentStrategy', () => {
             await new Promise((resolve) => process.nextTick(resolve));
 
             expect(paypalIntegrationService.createOrder).toHaveBeenCalledWith(
-                'bigcommerce_payments_paylater',
+                'bigcommerce_payments_paylatercheckout',
             );
         });
     });
