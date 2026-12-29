@@ -25,9 +25,6 @@ import OrderCreatedNotifier from './order-created-notifier';
 import OrderRequestBody from './order-request-body';
 import OrderRequestSender from './order-request-sender';
 
-export const RETURN_FULL_ORDER_DETAILS_ON_CREATE_ORDER =
-    'PROJECT-8987.return_full_order_details_on_create_order';
-
 export const VALIDATE_CART_VERSION_ON_ORDER_CREATION =
     'PROJECT-8987.validate_cart_version_on_order_creation';
 
@@ -105,7 +102,6 @@ export default class OrderActionCreator {
                     const externalSource = state.config.getExternalSource();
                     const variantIdentificationToken = state.config.getVariantIdentificationToken();
                     const checkout = state.checkout.getCheckout();
-                    const includeOrderDetails = this._isReturnFullOrderDetailsEnabled(state);
                     const shouldValidateCartVersion =
                         this._isValidateCartVersionOnOrderCreationEnabled(state);
 
@@ -123,7 +119,6 @@ export default class OrderActionCreator {
                             payload,
                             externalSource,
                             variantIdentificationToken,
-                            includeOrderDetails,
                             options,
                             version,
                         );
@@ -159,18 +154,10 @@ export default class OrderActionCreator {
                     return from(orderSubmission).pipe(
                         switchMap((response) => {
                             const orderId = response.body.data.order.orderId;
-                            const { orderDetails } = response.body.data;
 
                             return concat(
-                                orderDetails
-                                    ? of(
-                                          createAction(
-                                              OrderActionType.LoadOrderSucceeded,
-                                              orderDetails,
-                                          ),
-                                      )
-                                    : // TODO: Remove once we can submit orders using storefront API
-                                      this.loadOrder(orderId, options),
+                                // TODO: Remove once we can submit orders using storefront API
+                                this.loadOrder(orderId, options),
                                 defer(() => {
                                     this._orderCreatedNotifier.notify(orderId);
 
@@ -228,16 +215,6 @@ export default class OrderActionCreator {
         return (order && order.orderId) || (checkout && checkout.orderId);
     }
 
-    private _isReturnFullOrderDetailsEnabled(state: InternalCheckoutSelectors): boolean {
-        const { checkoutSettings } = state.config.getStoreConfigOrThrow();
-
-        return isExperimentEnabled(
-            checkoutSettings.features,
-            RETURN_FULL_ORDER_DETAILS_ON_CREATE_ORDER,
-            false,
-        );
-    }
-
     private _isValidateCartVersionOnOrderCreationEnabled(
         state: InternalCheckoutSelectors,
     ): boolean {
@@ -254,7 +231,6 @@ export default class OrderActionCreator {
         payload: OrderRequestBody | undefined,
         externalSource: string | undefined,
         variantIdentificationToken: string | undefined,
-        includeOrderDetails: boolean,
         options?: RequestOptions,
         version?: number,
     ): Promise<Response<InternalOrderResponseBody>> {
@@ -271,7 +247,6 @@ export default class OrderActionCreator {
                 headers: {
                     checkoutVariant: variantIdentificationToken,
                 },
-                includeOrderDetails,
             },
         );
     }

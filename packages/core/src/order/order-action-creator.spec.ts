@@ -32,7 +32,6 @@ import {
 } from './internal-orders.mock';
 import Order from './order';
 import OrderActionCreator, {
-    RETURN_FULL_ORDER_DETAILS_ON_CREATE_ORDER,
     VALIDATE_CART_VERSION_ON_ORDER_CREATION,
 } from './order-action-creator';
 import { OrderActionType } from './order-actions';
@@ -328,56 +327,6 @@ describe('OrderActionCreator', () => {
             expect(notifySpy).not.toHaveBeenCalled();
         });
 
-        it('requests order details and skips loadOrder when the experiment is enabled and the response includes orderDetails', async () => {
-            jest.spyOn(store.getState().config, 'getStoreConfigOrThrow').mockReturnValue({
-                ...getConfig().storeConfig,
-                checkoutSettings: {
-                    ...getConfig().storeConfig.checkoutSettings,
-                    features: {
-                        [RETURN_FULL_ORDER_DETAILS_ON_CREATE_ORDER]: true,
-                        [VALIDATE_CART_VERSION_ON_ORDER_CREATION]: false,
-                    },
-                },
-            });
-
-            const responseWithOrderDetails: Response<InternalOrderResponseBody> = getResponse(
-                {
-                    ...getSubmitOrderResponseBody(),
-                    data: {
-                        ...getSubmitOrderResponseBody().data,
-                        orderDetails: getOrder(),
-                    },
-                },
-                getSubmitOrderResponseHeaders(),
-            );
-
-            jest.spyOn(orderRequestSender, 'submitOrder').mockResolvedValue(
-                responseWithOrderDetails,
-            );
-
-            const actions = await from(orderActionCreator.submitOrder(getOrderRequestBody())(store))
-                .pipe(toArray())
-                .toPromise();
-
-            expect(orderRequestSender.submitOrder).toHaveBeenCalledWith(
-                expect.anything(),
-                expect.objectContaining({ includeOrderDetails: true }),
-            );
-            expect(orderRequestSender.loadOrder).not.toHaveBeenCalled();
-            expect(actions).toEqual([
-                { type: OrderActionType.SubmitOrderRequested },
-                { type: OrderActionType.LoadOrderSucceeded, payload: getOrder() },
-                {
-                    type: OrderActionType.SubmitOrderSucceeded,
-                    payload: responseWithOrderDetails.body.data,
-                    meta: {
-                        ...responseWithOrderDetails.body.meta,
-                        token: responseWithOrderDetails.headers.token,
-                    },
-                },
-            ]);
-        });
-
         it('emits error actions if unable to submit order', async () => {
             jest.spyOn(orderRequestSender, 'submitOrder').mockReturnValue(
                 Promise.reject(errorResponse),
@@ -440,7 +389,7 @@ describe('OrderActionCreator', () => {
 
             expect(orderRequestSender.submitOrder).toHaveBeenCalledWith(
                 getInternalOrderRequestBody(),
-                { headers: { checkoutVariant: 'default' }, includeOrderDetails: false },
+                { headers: { checkoutVariant: 'default' } },
             );
         });
 
@@ -451,7 +400,7 @@ describe('OrderActionCreator', () => {
 
             expect(orderRequestSender.submitOrder).toHaveBeenCalledWith(
                 omit(getInternalOrderRequestBody(), 'payment'),
-                { headers: { checkoutVariant: 'default' }, includeOrderDetails: false },
+                { headers: { checkoutVariant: 'default' } },
             );
         });
 
