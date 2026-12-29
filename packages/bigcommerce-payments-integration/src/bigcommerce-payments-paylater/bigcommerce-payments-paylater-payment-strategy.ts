@@ -174,7 +174,9 @@ export default class BigCommercePaymentsPayLaterPaymentStrategy implements Payme
                     checkoutPaymentButtonStyles,
                 ),
                 createOrder: () =>
-                    this.paypalIntegrationService.createOrder('bigcommerce_payments_paylater'),
+                    this.paypalIntegrationService.createOrder(
+                        'bigcommerce_payments_paylatercheckout',
+                    ),
                 onClick: (_, actions) => this.handleClick(actions, onValidate),
                 onApprove: (data) => this.handleApprove(data, submitForm),
                 onCancel: () => this.toggleLoadingIndicator(false),
