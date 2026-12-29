@@ -1,7 +1,5 @@
-import { BillingAddressRequestBody } from '@bigcommerce/checkout-sdk/payment-integration-api';
 import { BuyNowCartRequestBody } from '@bigcommerce/checkout-sdk/payment-integration-api';
 import { CardInstrument } from '@bigcommerce/checkout-sdk/payment-integration-api';
-import { Cart } from '@bigcommerce/checkout-sdk/payment-integration-api';
 import { CheckoutButtonInitializeOptions } from '@bigcommerce/checkout-sdk/payment-integration-api';
 import { CheckoutButtonStrategy } from '@bigcommerce/checkout-sdk/payment-integration-api';
 import { CheckoutButtonStrategyFactory } from '@bigcommerce/checkout-sdk/payment-integration-api';
@@ -10,14 +8,12 @@ import { CustomerInitializeOptions } from '@bigcommerce/checkout-sdk/payment-int
 import { CustomerStrategy } from '@bigcommerce/checkout-sdk/payment-integration-api';
 import { CustomerStrategyFactory } from '@bigcommerce/checkout-sdk/payment-integration-api';
 import { ExecutePaymentMethodCheckoutOptions } from '@bigcommerce/checkout-sdk/payment-integration-api';
-import { FormPoster } from '@bigcommerce/form-poster';
 import { HostedFormOptions } from '@bigcommerce/checkout-sdk/payment-integration-api';
 import { HostedInstrument } from '@bigcommerce/checkout-sdk/payment-integration-api';
 import { LoadingIndicator } from '@bigcommerce/checkout-sdk/ui';
 import { OrderRequestBody } from '@bigcommerce/checkout-sdk/payment-integration-api';
 import { PaymentInitializeOptions } from '@bigcommerce/checkout-sdk/payment-integration-api';
 import { PaymentIntegrationService } from '@bigcommerce/checkout-sdk/payment-integration-api';
-import { PaymentMethod } from '@bigcommerce/checkout-sdk/payment-integration-api';
 import { PaymentRequestOptions } from '@bigcommerce/checkout-sdk/payment-integration-api';
 import { PaymentStrategy } from '@bigcommerce/checkout-sdk/payment-integration-api';
 import { PaymentStrategyFactory } from '@bigcommerce/checkout-sdk/payment-integration-api';
@@ -30,71 +26,14 @@ import { PayPalSdkScriptLoader } from '@bigcommerce/checkout-sdk/paypal-utils';
 import { RequestOptions } from '@bigcommerce/checkout-sdk/payment-integration-api';
 import { RequestSender } from '@bigcommerce/request-sender';
 import { ResolvableModule } from '@bigcommerce/checkout-sdk/payment-integration-api';
-import { ScriptLoader } from '@bigcommerce/script-loader';
 import { ShippingOption } from '@bigcommerce/checkout-sdk/payment-integration-api';
 import { VaultedInstrument } from '@bigcommerce/checkout-sdk/payment-integration-api';
 import { WalletPaymentButtonStrategyFactory } from '@bigcommerce/checkout-sdk/wallet-button-integration';
-
-declare interface AllowedPaymentMethods {
-    type: string;
-    parameters: {
-        allowedAuthMethods: string[];
-        allowedCardNetworks: string[];
-        billingAddressRequired: boolean;
-        assuranceDetailsRequired: boolean;
-        billingAddressParameters: {
-            format: string;
-        };
-    };
-    tokenizationSpecification: {
-        type: string;
-        parameters: {
-            gateway: string;
-            gatewayMerchantId: string;
-        };
-    };
-}
-
-declare interface ApproveCallbackActions {
-    order: {
-        get: () => Promise<PayPalOrderDetails>;
-    };
-}
-
-declare interface ApproveCallbackPayload {
-    orderID?: string;
-}
 
 declare interface BirthDate {
     getFullYear(): number;
     getDate(): number;
     getMonth(): number;
-}
-
-declare interface ClickCallbackActions {
-    reject(): void;
-    resolve(): void;
-}
-
-declare interface ClickCallbackPayload {
-    fundingSource: string;
-}
-
-declare interface CompleteCallbackDataPayload {
-    intent: string;
-    orderID: string;
-}
-
-declare interface ConfirmOrderData {
-    tokenizationData: {
-        type: string;
-        token: string;
-    };
-    info: {
-        cardNetwork: string;
-        cardDetails: string;
-    };
-    type: string;
 }
 
 export declare const createPayPalCommerceAlternativeMethodsPaymentStrategy: ResolvableModule<PaymentStrategyFactory<PayPalCommerceAlternativeMethodsPaymentStrategy>, {
@@ -166,59 +105,9 @@ export declare const createPayPalCommerceWalletStrategy: ResolvableModule<Wallet
 id: string;
 }>;
 
-/**
- *
- * PayPal Commerce Funding sources
- *
- */
-declare type FundingType = string[];
-
-declare interface GooglePayConfig {
-    allowedPaymentMethods: AllowedPaymentMethods[];
-    apiVersion: number;
-    apiVersionMinor: number;
-    countryCode: string;
-    isEligible: boolean;
-    merchantInfo: {
-        merchantId: string;
-        merchantOrigin: string;
-    };
-}
-
 declare interface InitCallbackActions {
     disable(): void;
     enable(): void;
-}
-
-declare interface InitCallbackPayload {
-    correlationID: string;
-}
-
-declare interface LegalFunding {
-    FUNDING: {
-        PAY_UPON_INVOICE: string;
-    };
-}
-
-declare enum LiabilityShiftEnum {
-    Possible = "POSSIBLE",
-    No = "NO",
-    Unknown = "UNKNOWN",
-    Yes = "YES"
-}
-
-declare interface PayPalAddress {
-    city: string;
-    countryCode: string;
-    postalCode: string;
-    state: string;
-}
-
-declare interface PayPalBNPLConfigurationItem {
-    id: string;
-    name: string;
-    status: boolean;
-    styles: Record<string, string>;
 }
 
 declare interface PayPalButtonStyleOptions {
@@ -444,34 +333,6 @@ declare interface PayPalCommerceButtonInitializeOptions {
     onEligibilityFailure?(): void;
 }
 
-/**
- *
- * PayPal Commerce Buttons
- *
- */
-declare interface PayPalCommerceButtons {
-    render(id: string): void;
-    close(): void;
-    isEligible(): boolean;
-    hasReturned?(): boolean;
-    resume?(): void;
-}
-
-declare interface PayPalCommerceButtonsOptions {
-    experience?: string;
-    style?: PayPalButtonStyleOptions;
-    fundingSource: string;
-    createOrder(): Promise<string>;
-    onApprove(data: ApproveCallbackPayload, actions: ApproveCallbackActions): Promise<boolean | void> | void;
-    onInit?(data: InitCallbackPayload, actions: InitCallbackActions): Promise<void>;
-    onComplete?(data: CompleteCallbackDataPayload): Promise<void>;
-    onClick?(data: ClickCallbackPayload, actions: ClickCallbackActions): Promise<void> | void;
-    onError?(error: Error): void;
-    onCancel?(): void;
-    onShippingAddressChange?(data: ShippingAddressChangeCallbackPayload): Promise<void>;
-    onShippingOptionsChange?(data: ShippingOptionChangeCallbackPayload): Promise<void>;
-}
-
 declare class PayPalCommerceButtonStrategy implements CheckoutButtonStrategy {
     private paymentIntegrationService;
     private paypalIntegrationService;
@@ -480,75 +341,6 @@ declare class PayPalCommerceButtonStrategy implements CheckoutButtonStrategy {
     initialize(options: CheckoutButtonInitializeOptions & WithPayPalCommerceButtonInitializeOptions): Promise<void>;
     deinitialize(): Promise<void>;
     private renderButton;
-}
-
-declare interface PayPalCommerceCardFields {
-    isEligible(): boolean;
-    CVVField(config?: PayPalCommerceFieldsInitializationData): PayPalCommerceFields;
-    ExpiryField(config?: PayPalCommerceFieldsInitializationData): PayPalCommerceFields;
-    NameField(config?: PayPalCommerceFieldsInitializationData): PayPalCommerceFields;
-    NumberField(config?: PayPalCommerceFieldsInitializationData): PayPalCommerceFields;
-    submit(config?: PayPalCommerceCardFieldsSubmitConfig): Promise<void>;
-    getState(): Promise<PayPalCommerceCardFieldsState>;
-}
-
-declare type PayPalCommerceCardFieldsCard = PayPalCommerceHostedFieldsCard;
-
-/**
- *
- * PayPal Commerce SDK
- *
- */
-declare interface PayPalCommerceCardFieldsConfig {
-    inputEvents: {
-        onChange(data: PayPalCommerceCardFieldsState): void;
-        onFocus(data: PayPalCommerceCardFieldsState): void;
-        onBlur(data: PayPalCommerceCardFieldsState): void;
-        onInputSubmitRequest(data: PayPalCommerceCardFieldsState): void;
-    };
-    createVaultSetupToken?: (data: PayPalCommerceCardFieldsState) => void;
-    createOrder?: () => Promise<string>;
-    style: PayPalCommerceHostedFieldsRenderOptions['styles'];
-    onApprove(data: PayPalCommerceCardFieldsOnApproveData): void;
-    onError(): void;
-}
-
-declare interface PayPalCommerceCardFieldsFieldData {
-    isFocused: boolean;
-    isEmpty: boolean;
-    isValid: boolean;
-    isPotentiallyValid: boolean;
-}
-
-declare interface PayPalCommerceCardFieldsOnApproveData {
-    vaultSetupToken?: string;
-    orderID: string;
-    liabilityShift?: LiabilityShiftEnum;
-}
-
-declare interface PayPalCommerceCardFieldsState {
-    cards: PayPalCommerceCardFieldsCard[];
-    emittedBy: string;
-    isFormValid: boolean;
-    errors: string[];
-    fields: {
-        cardCvvField: PayPalCommerceCardFieldsFieldData;
-        cardNumberField: PayPalCommerceCardFieldsFieldData;
-        cardNameField?: PayPalCommerceCardFieldsFieldData;
-        cardExpiryField: PayPalCommerceCardFieldsFieldData;
-    };
-}
-
-declare interface PayPalCommerceCardFieldsSubmitConfig {
-    billingAddress: {
-        company?: string;
-        addressLine1: string;
-        addressLine2?: string;
-        adminArea1: string;
-        adminArea2: string;
-        postalCode: string;
-        countryCode?: string;
-    };
 }
 
 declare interface PayPalCommerceCreditButtonInitializeOptions {
@@ -1208,17 +1000,6 @@ declare class PaypalCommerceFastlanePaymentStrategy implements PaymentStrategy {
     private handleErrorLog;
 }
 
-declare interface PayPalCommerceFields {
-    render(container: HTMLElement | string): Promise<void>;
-    clear(): void;
-    removeClass(className: string): Promise<void>;
-    close(): Promise<void>;
-}
-
-declare interface PayPalCommerceFieldsInitializationData {
-    placeholder?: string;
-}
-
 declare interface PayPalCommerceFieldsStyleOptions {
     variables?: {
         fontFamily?: string;
@@ -1238,217 +1019,6 @@ declare interface PayPalCommerceFieldsStyleOptions {
         spacingUnit?: string;
     };
     rules?: Record<string, any>;
-}
-
-declare interface PayPalCommerceHostedFieldOption {
-    selector: string;
-    placeholder?: string;
-}
-
-declare interface PayPalCommerceHostedFields {
-    submit(options?: PayPalCommerceHostedFieldsSubmitOptions): Promise<PayPalCommerceHostedFieldsApprove>;
-    getState(): PayPalCommerceHostedFieldsState;
-    on(eventName: string, callback: (event: PayPalCommerceHostedFieldsState) => void): void;
-}
-
-declare interface PayPalCommerceHostedFieldsApprove {
-    orderId: string;
-    liabilityShift?: 'POSSIBLE' | 'NO' | 'UNKNOWN';
-}
-
-declare interface PayPalCommerceHostedFieldsCard {
-    type: string;
-    niceType: string;
-    code: {
-        name: string;
-        size: number;
-    };
-}
-
-declare interface PayPalCommerceHostedFieldsFieldData {
-    container: HTMLElement;
-    isFocused: boolean;
-    isEmpty: boolean;
-    isPotentiallyValid: boolean;
-    isValid: boolean;
-}
-
-/**
- *
- * PayPal Commerce Hosted Fields
- *
- */
-declare interface PayPalCommerceHostedFieldsRenderOptions {
-    fields?: {
-        number?: PayPalCommerceHostedFieldOption;
-        cvv?: PayPalCommerceHostedFieldOption;
-        expirationDate?: PayPalCommerceHostedFieldOption;
-    };
-    paymentsSDK?: boolean;
-    styles?: {
-        input?: Record<string, string>;
-        '.invalid'?: Record<string, string>;
-        '.valid'?: Record<string, string>;
-        ':focus'?: Record<string, string>;
-    };
-    createOrder(): Promise<string>;
-}
-
-declare interface PayPalCommerceHostedFieldsState {
-    cards: PayPalCommerceHostedFieldsCard[];
-    emittedBy: string;
-    fields: {
-        number?: PayPalCommerceHostedFieldsFieldData;
-        expirationDate?: PayPalCommerceHostedFieldsFieldData;
-        expirationMonth?: PayPalCommerceHostedFieldsFieldData;
-        expirationYear?: PayPalCommerceHostedFieldsFieldData;
-        cvv?: PayPalCommerceHostedFieldsFieldData;
-        postalCode?: PayPalCommerceHostedFieldsFieldData;
-    };
-}
-
-declare interface PayPalCommerceHostedFieldsSubmitOptions {
-    contingencies?: Array<'3D_SECURE'>;
-    cardholderName?: string;
-}
-
-/**
- *
- * PayPal Commerce Initialization Data
- *
- */
-declare interface PayPalCommerceInitializationData {
-    attributionId?: string;
-    availableAlternativePaymentMethods: FundingType;
-    buttonStyle?: PayPalButtonStyleOptions;
-    buyerCountry?: string;
-    clientId: string;
-    clientToken?: string;
-    enabledAlternativePaymentMethods: FundingType;
-    isDeveloperModeApplicable?: boolean;
-    intent?: PayPalCommerceIntent;
-    isAcceleratedCheckoutEnabled?: boolean;
-    isHostedCheckoutEnabled?: boolean;
-    isPayPalCreditAvailable?: boolean;
-    isVenmoEnabled?: boolean;
-    isGooglePayEnabled?: boolean;
-    merchantId?: string;
-    orderId?: string;
-    shouldRunAcceleratedCheckout?: boolean;
-    paymentButtonStyles?: Record<string, PayPalButtonStyleOptions>;
-    paypalBNPLConfiguration?: PayPalBNPLConfigurationItem[];
-    isServerSideShippingCallbacksEnabled?: boolean;
-}
-
-declare class PayPalCommerceIntegrationService {
-    private formPoster;
-    private paymentIntegrationService;
-    private paypalCommerceRequestSender;
-    private paypalCommerceScriptLoader;
-    private paypalSdk?;
-    constructor(formPoster: FormPoster, paymentIntegrationService: PaymentIntegrationService, paypalCommerceRequestSender: PayPalCommerceRequestSender, paypalCommerceScriptLoader: PayPalCommerceScriptLoader);
-    /**
-     *
-     * PayPalSDK methods
-     *
-     */
-    loadPayPalSdk(methodId: string, providedCurrencyCode?: string, initializesOnCheckoutPage?: boolean, forceLoad?: boolean): Promise<PayPalSDK | undefined>;
-    getPayPalSdkOrThrow(): PayPalSDK;
-    /**
-     *
-     * Buy Now cart creation methods
-     *
-     */
-    createBuyNowCartOrThrow(buyNowInitializeOptions: PayPalBuyNowInitializeOptions): Promise<Cart>;
-    /**
-     *
-     * Order methods
-     *
-     */
-    createOrder(providerId: string, requestBody?: Partial<PayPalCreateOrderRequestBody>): Promise<string>;
-    createOrderCardFields(providerId: string, requestBody?: Partial<PayPalCreateOrderRequestBody>): Promise<PayPalCreateOrderCardFieldsResponse>;
-    updateOrder(isServerSideShippingCallbacksEnabled?: boolean): Promise<void>;
-    getOrderStatus(methodId?: string, options?: RequestOptions): Promise<PayPalOrderStatus>;
-    /**
-     *
-     * Payment submitting and tokenizing methods
-     *
-     */
-    tokenizePayment(methodId: string, orderId?: string): void;
-    submitPayment(methodId: string, orderId: string, gatewayId?: string): Promise<void>;
-    /**
-     *
-     * Shipping options methods
-     *
-     */
-    getShippingOptionOrThrow(selectedShippingOptionId?: string): ShippingOption;
-    /**
-     *
-     * Address transforming methods
-     *
-     */
-    getAddress(address?: Partial<BillingAddressRequestBody>): BillingAddressRequestBody;
-    getBillingAddressFromOrderDetails({ payer }: PayPalOrderDetails): BillingAddressRequestBody;
-    getShippingAddressFromOrderDetails(orderDetails: PayPalOrderDetails): BillingAddressRequestBody;
-    /**
-     *
-     * Buttons style methods
-     *
-     */
-    getValidButtonStyle(style?: PayPalButtonStyleOptions): PayPalButtonStyleOptions;
-    getValidHeight(height?: number): number;
-    /**
-     *
-     * Utils methods
-     *
-     */
-    removeElement(elementId?: string): void;
-}
-
-declare enum PayPalCommerceIntent {
-    AUTHORIZE = "authorize",
-    CAPTURE = "capture"
-}
-
-/**
- *
- * PayPalCommerce Messages
- */
-declare interface PayPalCommerceMessages {
-    render(id: string): void;
-}
-
-declare interface PayPalCommerceMessagesOptions {
-    amount: number;
-    placement: string;
-    style?: PayPalCommerceMessagesStyleOptions;
-    fundingSource?: string;
-}
-
-declare interface PayPalCommerceMessagesStyleOptions {
-    layout?: string;
-}
-
-/**
- *
- * PayPal Commerce Payment fields
- *
- */
-declare interface PayPalCommercePaymentFields {
-    render(id: string): void;
-}
-
-declare interface PayPalCommercePaymentFieldsOptions {
-    style?: PayPalCommerceFieldsStyleOptions;
-    fundingSource: string;
-    fields: {
-        name?: {
-            value?: string;
-        };
-        email?: {
-            value?: string;
-        };
-    };
 }
 
 /**
@@ -1686,26 +1256,6 @@ declare class PayPalCommerceRequestSender {
     getOrderStatus(methodId?: string, options?: RequestOptions): Promise<PayPalOrderStatusData>;
 }
 
-declare class PayPalCommerceScriptLoader {
-    private scriptLoader;
-    private window;
-    constructor(scriptLoader: ScriptLoader);
-    getPayPalSDK(paymentMethod: PaymentMethod<PayPalCommerceInitializationData>, currencyCode: string, storeLanguage: string | undefined, initializesOnCheckoutPage?: boolean, forceLoad?: boolean): Promise<PayPalSDK>;
-    private loadPayPalSDK;
-    private getPayPalSdkScriptConfigOrThrow;
-    private transformConfig;
-}
-
-declare interface PayPalCommerceSDKFunding {
-    CARD: string;
-    PAYPAL: string;
-    CREDIT: string;
-    PAYLATER: string;
-    OXXO: string;
-    SEPA: string;
-    VENMO: string;
-}
-
 declare interface PayPalCommerceVenmoButtonInitializeOptions {
     /**
      * A set of styling options for the checkout button.
@@ -1759,8 +1309,9 @@ declare interface PayPalCommerceVenmoCustomerInitializeOptions {
 
 declare class PayPalCommerceVenmoCustomerStrategy implements CustomerStrategy {
     private paymentIntegrationService;
-    private paypalCommerceIntegrationService;
-    constructor(paymentIntegrationService: PaymentIntegrationService, paypalCommerceIntegrationService: PayPalCommerceIntegrationService);
+    private paypalIntegrationService;
+    private paypalButtonCreationService;
+    constructor(paymentIntegrationService: PaymentIntegrationService, paypalIntegrationService: PayPalIntegrationService, paypalButtonCreationService: PaypalButtonCreationService);
     initialize(options: CustomerInitializeOptions & WithPayPalCommerceVenmoCustomerInitializeOptions): Promise<void>;
     deinitialize(): Promise<void>;
     signIn(credentials: CustomerCredentials, options?: RequestOptions): Promise<void>;
@@ -1908,11 +1459,6 @@ declare class PaypalCommerceWalletStrategy implements CheckoutButtonStrategy {
     private renderButton;
 }
 
-declare interface PayPalCreateOrderCardFieldsResponse {
-    orderId: string;
-    setupToken?: string;
-}
-
 declare interface PayPalCreateOrderRequestBody extends HostedInstrument, VaultedInstrument {
     cartId: string;
     metadataId?: string;
@@ -1920,50 +1466,11 @@ declare interface PayPalCreateOrderRequestBody extends HostedInstrument, Vaulted
     fastlaneToken?: string;
 }
 
-declare type PayPalLegal = (params: {
-    fundingSource: string;
-}) => {
-    render(container: string): void;
-};
-
-declare interface PayPalOrderAddress {
-    address_line_1: string;
-    address_line_2: string;
-    admin_area_2: string;
-    admin_area_1?: string;
-    postal_code: string;
-    country_code: string;
-}
-
 declare interface PayPalOrderData {
     orderId: string;
     setupToken?: string;
     approveUrl: string;
     fastlaneToken?: string;
-}
-
-declare interface PayPalOrderDetails {
-    payer: {
-        name: {
-            given_name: string;
-            surname: string;
-        };
-        email_address: string;
-        address: PayPalOrderAddress;
-        phone?: {
-            phone_number: {
-                national_number: string;
-            };
-        };
-    };
-    purchase_units: Array<{
-        shipping: {
-            address: PayPalOrderAddress;
-            name: {
-                full_name: string;
-            };
-        };
-    }>;
 }
 
 declare enum PayPalOrderStatus {
@@ -1978,40 +1485,6 @@ declare interface PayPalOrderStatusData {
     status: PayPalOrderStatus;
 }
 
-declare interface PayPalSDK {
-    CardFields: (data: PayPalCommerceCardFieldsConfig) => Promise<PayPalCommerceCardFields>;
-    Googlepay: () => {
-        config: () => Promise<GooglePayConfig>;
-        confirmOrder: (arg0: {
-            orderId: string;
-            paymentMethodData: ConfirmOrderData;
-        }) => Promise<{
-            status: string;
-        }>;
-        initiatePayerAction: () => void;
-    };
-    FUNDING: PayPalCommerceSDKFunding;
-    HostedFields: {
-        isEligible(): boolean;
-        render(data: PayPalCommerceHostedFieldsRenderOptions): Promise<PayPalCommerceHostedFields>;
-    };
-    Legal: PayPalLegal & LegalFunding;
-    Buttons(options: PayPalCommerceButtonsOptions): PayPalCommerceButtons;
-    PaymentFields(options: PayPalCommercePaymentFieldsOptions): PayPalCommercePaymentFields;
-    Messages(options: PayPalCommerceMessagesOptions): PayPalCommerceMessages;
-}
-
-declare interface PayPalSelectedShippingOption {
-    amount: {
-        currency_code: string;
-        value: string;
-    };
-    id: string;
-    label: string;
-    selected: boolean;
-    type: string;
-}
-
 declare interface PayPalUpdateOrderRequestBody {
     availableShippingOptions?: ShippingOption[];
     cartId: string;
@@ -2020,16 +1493,6 @@ declare interface PayPalUpdateOrderRequestBody {
 
 declare interface PayPalUpdateOrderResponse {
     statusCode: number;
-}
-
-declare interface ShippingAddressChangeCallbackPayload {
-    orderId: string;
-    shippingAddress: PayPalAddress;
-}
-
-declare interface ShippingOptionChangeCallbackPayload {
-    orderId: string;
-    selectedShippingOption: PayPalSelectedShippingOption;
 }
 
 declare enum StyleButtonColor {

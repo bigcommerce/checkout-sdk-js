@@ -2,6 +2,13 @@
 
 All notable changes to this project will be documented in this file. See [standard-version](https://github.com/conventional-changelog/standard-version) for commit guidelines.
 
+## [1.1023.0](https://github.com/bigcommerce/checkout-sdk-js/compare/v1.1022.0...v1.1023.0) (2026-12-29)
+
+
+### Features
+
+* **payment:** PAYPAL-5796 Update PayPalCommerceVenmoCustomerStrategy by providing PaypalUtilsService from paypal-utils package ([be5b976](https://github.com/bigcommerce/checkout-sdk-js/commit/be5b97666acddcf359cb37d6eb8263106c13a882))
+
 ## [1.1022.0](https://github.com/bigcommerce/checkout-sdk-js/compare/v1.1021.1...v1.1022.0) (2026-12-29)
 
 
