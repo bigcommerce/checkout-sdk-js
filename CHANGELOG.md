@@ -2,6 +2,13 @@
 
 All notable changes to this project will be documented in this file. See [standard-version](https://github.com/conventional-changelog/standard-version) for commit guidelines.
 
+### [1.1021.1](https://github.com/bigcommerce/checkout-sdk-js/compare/v1.1021.0...v1.1021.1) (2026-12-29)
+
+
+### Bug Fixes
+
+* **payment:** PAYPAL-7782 Fix failed BCP Pay Later orders on checkout page ([b20b766](https://github.com/bigcommerce/checkout-sdk-js/commit/b20b766d30f5aac4862193947738741d8e4cce16))
+
 ## [1.1021.0](https://github.com/bigcommerce/checkout-sdk-js/compare/v1.1020.0...v1.1021.0) (2026-12-24)
 
 
