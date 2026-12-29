@@ -281,5 +281,31 @@ describe('SpamProtectionActionCreator', () => {
                 ]),
             );
         });
+
+        it('shares one verification between action creators', async () => {
+            const otherActionCreator = new SpamProtectionActionCreator(
+                googleRecaptcha,
+                spamProtectionRequestSender,
+            );
+
+            $event.next({ token: 'spamProtectionToken' });
+
+            await Promise.all([
+                from(spamProtectionActionCreator.verifyCheckoutSpamProtection()(store))
+                    .pipe(toArray())
+                    .toPromise(),
+                from(otherActionCreator.verifyCheckoutSpamProtection()(store))
+                    .pipe(toArray())
+                    .toPromise(),
+            ]);
+
+            expect(spamProtectionRequestSender.validate).toHaveBeenCalledTimes(1);
+
+            await from(spamProtectionActionCreator.verifyCheckoutSpamProtection()(store))
+                .pipe(toArray())
+                .toPromise();
+
+            expect(spamProtectionRequestSender.validate).toHaveBeenCalledTimes(2);
+        });
     });
 });

@@ -37,13 +37,6 @@ import { StoreCreditActionCreator } from '../store-credit';
 
 import PaymentIntegrationStoreProjectionFactory from './payment-integration-store-projection-factory';
 
-interface SpamCheckInFlight {
-    store: CheckoutStore;
-    promise: Promise<void>;
-}
-
-const spamChecksInFlight = new Map<string, SpamCheckInFlight>();
-
 export default class DefaultPaymentIntegrationService implements PaymentIntegrationService {
     private _storeProjection: DataStoreProjection<PaymentIntegrationSelectors>;
 
@@ -246,37 +239,12 @@ export default class DefaultPaymentIntegrationService implements PaymentIntegrat
 
     async verifyCheckoutSpamProtection(): Promise<PaymentIntegrationSelectors> {
         const { checkout } = this._store.getState();
-        const { id, shouldExecuteSpamCheck } = checkout.getCheckoutOrThrow();
+        const { shouldExecuteSpamCheck } = checkout.getCheckoutOrThrow();
 
         if (shouldExecuteSpamCheck) {
-            const sharedSpamCheck = spamChecksInFlight.get(id);
-
-            if (sharedSpamCheck) {
-                await sharedSpamCheck.promise;
-
-                // The shared check updated only the store of the instance that ran it, so refresh
-                // this store to make `shouldExecuteSpamCheck` reflect the verified checkout.
-                if (sharedSpamCheck.store !== this._store) {
-                    await this._store.dispatch(this._checkoutActionCreator.loadCheckout(id));
-                }
-            } else {
-                const promise = this._store
-                    .dispatch(this._spamProtectionActionCreator.verifyCheckoutSpamProtection())
-                    .then(
-                        () => {
-                            spamChecksInFlight.delete(id);
-                        },
-                        (error) => {
-                            spamChecksInFlight.delete(id);
-
-                            throw error;
-                        },
-                    );
-
-                spamChecksInFlight.set(id, { store: this._store, promise });
-
-                await promise;
-            }
+            await this._store.dispatch(
+                this._spamProtectionActionCreator.verifyCheckoutSpamProtection(),
+            );
         }
 
         return this._storeProjection.getState();
