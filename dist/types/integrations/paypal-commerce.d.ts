@@ -1729,8 +1729,9 @@ declare interface PayPalCommerceVenmoButtonInitializeOptions {
 
 declare class PayPalCommerceVenmoButtonStrategy implements CheckoutButtonStrategy {
     private paymentIntegrationService;
-    private paypalCommerceIntegrationService;
-    constructor(paymentIntegrationService: PaymentIntegrationService, paypalCommerceIntegrationService: PayPalCommerceIntegrationService);
+    private paypalIntegrationService;
+    private paypalButtonCreationService;
+    constructor(paymentIntegrationService: PaymentIntegrationService, paypalIntegrationService: PayPalIntegrationService, paypalButtonCreationService: PaypalButtonCreationService);
     initialize(options: CheckoutButtonInitializeOptions & WithPayPalCommerceVenmoButtonInitializeOptions): Promise<void>;
     deinitialize(): Promise<void>;
     private renderButton;
