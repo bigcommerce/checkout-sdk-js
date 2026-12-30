@@ -1,6 +1,6 @@
 import { createAction, ThunkAction } from '@bigcommerce/data-store';
-import { concat, defer, from, of } from 'rxjs';
-import { catchError, switchMap, take } from 'rxjs/operators';
+import { concat, defer, from, Observable, of } from 'rxjs';
+import { catchError, finalize, share, switchMap, take } from 'rxjs/operators';
 
 import { InternalCheckoutSelectors } from '../checkout';
 import { throwErrorAction } from '../common/error';
@@ -12,6 +12,10 @@ import isSpamProtectionExecuteSucceededAction from './is-spam-protection-succeed
 import { SpamProtectionAction, SpamProtectionActionType } from './spam-protection-actions';
 import { SpamProtectionOptions } from './spam-protection-options';
 import SpamProtectionRequestSender from './spam-protection-request-sender';
+
+// Each button integration gets its own action creator, so in-flight verifications are
+// tracked per checkout id at module level.
+const verifyCheckoutInFlight = new Map<string, Observable<SpamProtectionAction>>();
 
 export default class SpamProtectionActionCreator {
     constructor(
@@ -60,49 +64,74 @@ export default class SpamProtectionActionCreator {
     }
 
     verifyCheckoutSpamProtection(): ThunkAction<SpamProtectionAction> {
-        return (store) =>
-            defer(() => {
-                const state = store.getState();
-                const checkout = state.checkout.getCheckout();
+        return (store) => {
+            const checkoutId = store.getState().checkout.getCheckout()?.id;
+            const inFlight = checkoutId ? verifyCheckoutInFlight.get(checkoutId) : undefined;
 
-                if (!checkout) {
-                    throw new MissingDataError(MissingDataErrorType.MissingCheckout);
-                }
+            // Concurrent callers share one verification instead of each running its own challenge.
+            if (inFlight) {
+                return inFlight;
+            }
 
-                return concat(
-                    of(createAction(SpamProtectionActionType.VerifyCheckoutRequested)),
-                    from(this.execute()(store)).pipe(
-                        switchMap((action) => {
-                            if (
-                                !isSpamProtectionExecuteSucceededAction(action) ||
-                                !action.payload
-                            ) {
-                                return of(action);
-                            }
+            const verification$ = this._verifyCheckout(store).pipe(
+                finalize(() => {
+                    if (checkoutId) {
+                        verifyCheckoutInFlight.delete(checkoutId);
+                    }
+                }),
+                share(),
+            );
 
-                            return from(
-                                this._requestSender.validate(checkout.id, action.payload.token),
-                            ).pipe(
-                                switchMap(({ body }) =>
-                                    concat(
-                                        of(action),
-                                        of(
-                                            createAction(
-                                                SpamProtectionActionType.VerifyCheckoutSucceeded,
-                                                body,
-                                            ),
+            if (checkoutId) {
+                verifyCheckoutInFlight.set(checkoutId, verification$);
+            }
+
+            return verification$;
+        };
+    }
+
+    private _verifyCheckout(
+        store: Parameters<ThunkAction<SpamProtectionAction>>[0],
+    ): Observable<SpamProtectionAction> {
+        return defer(() => {
+            const state = store.getState();
+            const checkout = state.checkout.getCheckout();
+
+            if (!checkout) {
+                throw new MissingDataError(MissingDataErrorType.MissingCheckout);
+            }
+
+            return concat(
+                of(createAction(SpamProtectionActionType.VerifyCheckoutRequested)),
+                from(this.execute()(store)).pipe(
+                    switchMap((action) => {
+                        if (!isSpamProtectionExecuteSucceededAction(action) || !action.payload) {
+                            return of(action);
+                        }
+
+                        return from(
+                            this._requestSender.validate(checkout.id, action.payload.token),
+                        ).pipe(
+                            switchMap(({ body }) =>
+                                concat(
+                                    of(action),
+                                    of(
+                                        createAction(
+                                            SpamProtectionActionType.VerifyCheckoutSucceeded,
+                                            body,
                                         ),
                                     ),
                                 ),
-                            );
-                        }),
-                    ),
-                ).pipe(
-                    catchError((error) =>
-                        throwErrorAction(SpamProtectionActionType.VerifyCheckoutFailed, error),
-                    ),
-                );
-            });
+                            ),
+                        );
+                    }),
+                ),
+            ).pipe(
+                catchError((error) =>
+                    throwErrorAction(SpamProtectionActionType.VerifyCheckoutFailed, error),
+                ),
+            );
+        });
     }
 
     execute(): ThunkAction<SpamProtectionAction, InternalCheckoutSelectors> {
