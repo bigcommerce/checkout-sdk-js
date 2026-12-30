@@ -537,6 +537,15 @@ declare class BigCommercePaymentsCreditCardsPaymentStrategy implements PaymentSt
     private renderVaultedFields;
     /**
      *
+     * Creates and renders the given fields together: each render loads its own iframe, so
+     * awaiting them one by one would add up their loading times. Every step runs inside an
+     * async function, so a synchronous throw becomes a rejection and no promise is left
+     * without a handler.
+     *
+     */
+    private renderAll;
+    /**
+     *
      * Instrument params method
      *
      */

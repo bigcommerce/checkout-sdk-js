@@ -2,6 +2,13 @@
 
 All notable changes to this project will be documented in this file. See [standard-version](https://github.com/conventional-changelog/standard-version) for commit guidelines.
 
+## [1.1024.0](https://github.com/bigcommerce/checkout-sdk-js/compare/v1.1023.0...v1.1024.0) (2026-12-30)
+
+
+### Features
+
+* **payment:** PAYPAL-7655 BCP Card Fields rendering optimization ([6981300](https://github.com/bigcommerce/checkout-sdk-js/commit/6981300c60584b4963cf8a306e8eeb99586dcb4b))
+
 ## [1.1023.0](https://github.com/bigcommerce/checkout-sdk-js/compare/v1.1022.0...v1.1023.0) (2026-12-29)
 
 
