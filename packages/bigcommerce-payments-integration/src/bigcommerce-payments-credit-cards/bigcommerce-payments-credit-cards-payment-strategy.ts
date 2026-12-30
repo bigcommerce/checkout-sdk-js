@@ -347,54 +347,84 @@ export default class BigCommercePaymentsCreditCardsPaymentStrategy implements Pa
     private async renderFields(fieldsOptions: HostedCardFieldOptionsMap) {
         const cardFields = this.getCardFieldsOrThrow();
 
-        if (fieldsOptions.cardCode?.containerId) {
-            this.cvvField = cardFields.CVVField({
-                placeholder: '',
-            });
-            await this.cvvField.render(`#${fieldsOptions.cardCode.containerId}`);
-        }
+        await this.renderAll([
+            fieldsOptions.cardCode?.containerId &&
+                (() => {
+                    this.cvvField = cardFields.CVVField({ placeholder: '' });
 
-        if (fieldsOptions.cardExpiry?.containerId) {
-            this.expiryField = cardFields.ExpiryField();
-            await this.expiryField.render(`#${fieldsOptions.cardExpiry.containerId}`);
-        }
+                    return this.cvvField.render(`#${fieldsOptions.cardCode?.containerId}`);
+                }),
 
-        if (fieldsOptions.cardName?.containerId) {
-            this.nameField = cardFields.NameField({
-                placeholder: '',
-            });
-            await this.nameField.render(`#${fieldsOptions.cardName.containerId}`);
-        }
+            fieldsOptions.cardExpiry?.containerId &&
+                (() => {
+                    this.expiryField = cardFields.ExpiryField();
 
-        if (fieldsOptions.cardNumber?.containerId) {
-            this.numberField = cardFields.NumberField({
-                placeholder: '',
-            });
-            await this.numberField.render(`#${fieldsOptions.cardNumber.containerId}`);
-        }
+                    return this.expiryField.render(`#${fieldsOptions.cardExpiry?.containerId}`);
+                }),
+            fieldsOptions.cardName?.containerId &&
+                (() => {
+                    this.nameField = cardFields.NameField({ placeholder: '' });
+
+                    return this.nameField.render(`#${fieldsOptions.cardName?.containerId}`);
+                }),
+            fieldsOptions.cardNumber?.containerId &&
+                (() => {
+                    this.numberField = cardFields.NumberField({ placeholder: '' });
+
+                    return this.numberField.render(`#${fieldsOptions.cardNumber?.containerId}`);
+                }),
+        ]);
     }
 
     private async renderVaultedFields(fieldsOptions: HostedStoredCardFieldOptionsMap) {
         const cardFields = this.getCardFieldsOrThrow();
 
-        if (fieldsOptions.cardCodeVerification?.containerId) {
-            this.cvvField = cardFields.CVVField({
-                placeholder: '',
-            });
-            await this.cvvField.render(`#${fieldsOptions.cardCodeVerification.containerId}`);
-        }
+        await this.renderAll([
+            fieldsOptions.cardCodeVerification?.containerId &&
+                (() => {
+                    this.cvvField = cardFields.CVVField({ placeholder: '' });
 
-        if (fieldsOptions.cardExpiryVerification?.containerId) {
-            this.expiryField = cardFields.ExpiryField();
-            await this.expiryField.render(`#${fieldsOptions.cardExpiryVerification.containerId}`);
-        }
+                    return this.cvvField.render(
+                        `#${fieldsOptions.cardCodeVerification?.containerId}`,
+                    );
+                }),
+            fieldsOptions.cardExpiryVerification?.containerId &&
+                (() => {
+                    this.expiryField = cardFields.ExpiryField();
 
-        if (fieldsOptions.cardNumberVerification?.containerId) {
-            this.numberField = cardFields.NumberField({
-                placeholder: '',
-            });
-            await this.numberField.render(`#${fieldsOptions.cardNumberVerification.containerId}`);
-        }
+                    return this.expiryField.render(
+                        `#${fieldsOptions.cardExpiryVerification?.containerId}`,
+                    );
+                }),
+            fieldsOptions.cardNumberVerification?.containerId &&
+                (() => {
+                    this.numberField = cardFields.NumberField({ placeholder: '' });
+
+                    return this.numberField.render(
+                        `#${fieldsOptions.cardNumberVerification?.containerId}`,
+                    );
+                }),
+        ]);
+    }
+
+    /**
+     *
+     * Creates and renders the given fields together: each render loads its own iframe, so
+     * awaiting them one by one would add up their loading times. Every step runs inside an
+     * async function, so a synchronous throw becomes a rejection and no promise is left
+     * without a handler.
+     *
+     */
+    private async renderAll(
+        steps: Array<string | undefined | false | (() => Promise<void>)>,
+    ): Promise<void> {
+        await Promise.all(
+            steps.map(async (step) => {
+                if (typeof step === 'function') {
+                    await step();
+                }
+            }),
+        );
     }
 
     /**
