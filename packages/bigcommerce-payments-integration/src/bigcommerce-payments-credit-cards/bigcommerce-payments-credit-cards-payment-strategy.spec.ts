@@ -328,6 +328,61 @@ describe('BigCommercePaymentsCreditCardsPaymentStrategy', () => {
             ).toHaveBeenCalled();
         });
 
+        it('starts rendering all card fields without waiting for the previous one', async () => {
+            const resolvers: Array<() => void> = [];
+            const render = jest.fn().mockImplementation(
+                () =>
+                    new Promise<void>((resolve) => {
+                        resolvers.push(resolve);
+                    }),
+            );
+
+            jest.spyOn(paypalSdk, 'CardFields').mockResolvedValue({
+                ...cardFieldsInstanceMock,
+                isEligible: jest.fn().mockReturnValue(true),
+                CVVField: jest.fn().mockReturnValue({ render }),
+                ExpiryField: jest.fn().mockReturnValue({ render }),
+                NameField: jest.fn().mockReturnValue({ render }),
+                NumberField: jest.fn().mockReturnValue({ render }),
+            });
+
+            const initialization = strategy.initialize(initializationOptions);
+
+            await new Promise((resolve) => setTimeout(resolve, 0));
+
+            expect(render).toHaveBeenCalledTimes(4);
+
+            resolvers.forEach((resolve) => resolve());
+            await initialization;
+        });
+
+        it('does not leave earlier renders unhandled if a later field throws synchronously', async () => {
+            const unhandled = jest.fn();
+            const rejectLater = jest.fn().mockReturnValue(Promise.reject(new Error('late')));
+
+            process.on('unhandledRejection', unhandled);
+
+            jest.spyOn(paypalSdk, 'CardFields').mockResolvedValue({
+                ...cardFieldsInstanceMock,
+                isEligible: jest.fn().mockReturnValue(true),
+                CVVField: jest.fn().mockReturnValue({ render: rejectLater }),
+                NumberField: jest.fn().mockImplementation(() => {
+                    throw new Error('sync');
+                }),
+            });
+
+            await strategy.initialize(initializationOptions);
+            await new Promise((resolve) => setTimeout(resolve, 0));
+
+            process.off('unhandledRejection', unhandled);
+
+            expect(
+                initializationOptions.bigcommerce_payments_creditcards
+                    ?.onCreditCardFieldsRenderingError,
+            ).toHaveBeenCalledTimes(1);
+            expect(unhandled).not.toHaveBeenCalled();
+        });
+
         it('renders card fields if they are eligible', async () => {
             await strategy.initialize(initializationOptions);
 
