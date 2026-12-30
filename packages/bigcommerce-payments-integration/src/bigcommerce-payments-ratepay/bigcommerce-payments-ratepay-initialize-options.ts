@@ -1,4 +1,4 @@
-import { BirthDate } from '../bigcommerce-payments-types';
+import { BirthDate } from '@bigcommerce/checkout-sdk/paypal-utils';
 
 export interface BigCommercePaymentsRatePayPaymentInitializeOptions {
     /**

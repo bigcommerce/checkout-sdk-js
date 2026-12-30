@@ -11,14 +11,13 @@ import {
     PaymentStrategy,
     TimeoutError,
 } from '@bigcommerce/checkout-sdk/payment-integration-api';
-import { LoadingIndicator } from '@bigcommerce/checkout-sdk/ui';
-
-import BigCommercePaymentsIntegrationService from '../bigcommerce-payments-integration-service';
 import {
-    BigCommercePaymentsInitializationData,
     BirthDate,
+    PayPalInitializationData,
+    PayPalIntegrationService,
     PayPalOrderStatus,
-} from '../bigcommerce-payments-types';
+} from '@bigcommerce/checkout-sdk/paypal-utils';
+import { LoadingIndicator } from '@bigcommerce/checkout-sdk/ui';
 
 import {
     BigCommercePaymentsRatePayPaymentInitializeOptions,
@@ -37,7 +36,7 @@ export default class BigCommercePaymentsRatePayPaymentStrategy implements Paymen
 
     constructor(
         private paymentIntegrationService: PaymentIntegrationService,
-        private bigCommercePaymentsIntegrationService: BigCommercePaymentsIntegrationService,
+        private paypalIntegrationService: PayPalIntegrationService,
         private loadingIndicator: LoadingIndicator,
         private pollingInterval: number = POLLING_INTERVAL,
         private maxPollingIntervalTime: number = MAX_POLLING_TIME,
@@ -89,7 +88,7 @@ export default class BigCommercePaymentsRatePayPaymentStrategy implements Paymen
         this.loadingIndicatorContainer = loadingContainerId;
 
         const state = this.paymentIntegrationService.getState();
-        const paymentMethod = state.getPaymentMethodOrThrow<BigCommercePaymentsInitializationData>(
+        const paymentMethod = state.getPaymentMethodOrThrow<PayPalInitializationData>(
             methodId,
             gatewayId,
         );
@@ -103,7 +102,7 @@ export default class BigCommercePaymentsRatePayPaymentStrategy implements Paymen
 
         this.bigcommerce_payments_ratepay = bigcommerce_payments_ratepay;
 
-        await this.bigCommercePaymentsIntegrationService.loadPayPalSdk(methodId);
+        await this.paypalIntegrationService.loadPayPalSdk(methodId);
 
         this.createFraudNetScript(merchantId, methodId, gatewayId);
 
@@ -130,7 +129,7 @@ export default class BigCommercePaymentsRatePayPaymentStrategy implements Paymen
         this.toggleLoadingIndicator(true);
 
         try {
-            const orderId = await this.bigCommercePaymentsIntegrationService.createOrder(
+            const orderId = await this.paypalIntegrationService.createOrder(
                 'bigcommerce_payments_apmscheckout',
                 { metadataId: this.guid },
             );
@@ -223,8 +222,7 @@ export default class BigCommercePaymentsRatePayPaymentStrategy implements Paymen
         legalTextContainer.setAttribute('id', legalTextContainerId);
         buttonContainerParent?.prepend(legalTextContainer);
 
-        const bigCommercePaymentsSdk =
-            this.bigCommercePaymentsIntegrationService.getPayPalSdkOrThrow();
+        const bigCommercePaymentsSdk = this.paypalIntegrationService.getPayPalSdkOrThrow();
         const ratePayButton = bigCommercePaymentsSdk.Legal({
             fundingSource: bigCommercePaymentsSdk.Legal.FUNDING.PAY_UPON_INVOICE,
         });
@@ -325,7 +323,7 @@ export default class BigCommercePaymentsRatePayPaymentStrategy implements Paymen
         try {
             this.pollingTimer += this.pollingInterval;
 
-            const orderStatus = await this.bigCommercePaymentsIntegrationService.getOrderStatus(
+            const orderStatus = await this.paypalIntegrationService.getOrderStatus(
                 'bigcommerce_payments_apms',
                 {
                     params: {
