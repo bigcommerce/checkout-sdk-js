@@ -35,17 +35,16 @@ import {
     PaymentStrategy,
     VaultedInstrument,
 } from '@bigcommerce/checkout-sdk/payment-integration-api';
-
-import BigCommercePaymentsIntegrationService from '../bigcommerce-payments-integration-service';
 import {
-    BigCommercePaymentsCardFields,
-    BigCommercePaymentsCardFieldsConfig,
-    BigCommercePaymentsCardFieldsOnApproveData,
-    BigCommercePaymentsCardFieldsState,
-    BigCommercePaymentsFields,
-    BigCommercePaymentsHostedFieldsRenderOptions,
     LiabilityShiftEnum,
-} from '../bigcommerce-payments-types';
+    PayPalCardFields,
+    PaypalCardFieldsConfig,
+    PayPalCardFieldsOnApproveData,
+    PayPalCardFieldsState,
+    PayPalFields,
+    PayPalHostedFieldsRenderOptions,
+    PayPalIntegrationService,
+} from '@bigcommerce/checkout-sdk/paypal-utils';
 
 import BigCommercePaymentsCreditCardsPaymentInitializeOptions, {
     WithBigCommercePaymentsCreditCardsPaymentInitializeOptions,
@@ -56,11 +55,11 @@ export default class BigCommercePaymentsCreditCardsPaymentStrategy implements Pa
     private isCreditCardForm?: boolean;
     private isCreditCardVaultedForm?: boolean;
 
-    private cardFields?: BigCommercePaymentsCardFields;
-    private cvvField?: BigCommercePaymentsFields;
-    private expiryField?: BigCommercePaymentsFields;
-    private numberField?: BigCommercePaymentsFields;
-    private nameField?: BigCommercePaymentsFields;
+    private cardFields?: PayPalCardFields;
+    private cvvField?: PayPalFields;
+    private expiryField?: PayPalFields;
+    private numberField?: PayPalFields;
+    private nameField?: PayPalFields;
 
     private hostedFormOptions?: HostedFormOptions;
     private returnedOrderId?: string;
@@ -68,7 +67,7 @@ export default class BigCommercePaymentsCreditCardsPaymentStrategy implements Pa
 
     constructor(
         private paymentIntegrationService: PaymentIntegrationService,
-        private bigCommercePaymentsIntegrationService: BigCommercePaymentsIntegrationService,
+        private paypalIntegrationService: PayPalIntegrationService,
     ) {}
 
     async initialize(
@@ -100,13 +99,9 @@ export default class BigCommercePaymentsCreditCardsPaymentStrategy implements Pa
             isCreditCardVaultedFormFields(form.fields) && !this.hasUndefinedValues();
 
         await this.paymentIntegrationService.loadPaymentMethod(methodId);
-        await this.bigCommercePaymentsIntegrationService.loadPayPalSdk(
-            methodId,
-            undefined,
-            true,
-            true,
-            { withClientMetadataId: true },
-        );
+        await this.paypalIntegrationService.loadPayPalSdk(methodId, undefined, true, true, {
+            withClientMetadataId: true,
+        });
 
         if (this.isCreditCardForm || this.isCreditCardVaultedForm) {
             await this.initializeFields(form, onCreditCardFieldsRenderingError);
@@ -130,11 +125,10 @@ export default class BigCommercePaymentsCreditCardsPaymentStrategy implements Pa
             await this.submitHostedForm();
         } else {
             // The condition gets triggered when customer pays with vaulted instrument and shipping address is trusted
-            const { orderId } =
-                await this.bigCommercePaymentsIntegrationService.createOrderCardFields(
-                    'bigcommerce_payments_creditcardscheckout',
-                    this.getInstrumentParams(),
-                );
+            const { orderId } = await this.paypalIntegrationService.createOrderCardFields(
+                'bigcommerce_payments_creditcardscheckout',
+                this.getInstrumentParams(),
+            );
 
             this.returnedOrderId = orderId;
         }
@@ -216,16 +210,16 @@ export default class BigCommercePaymentsCreditCardsPaymentStrategy implements Pa
     ): Promise<void> {
         const { fields, styles } = formOptions;
 
-        const paypalSdk = this.bigCommercePaymentsIntegrationService.getPayPalSdkOrThrow();
+        const paypalSdk = this.paypalIntegrationService.getPayPalSdkOrThrow();
         const executeCallback = this.getExecuteCallback(fields);
 
-        const cardFieldsConfig: BigCommercePaymentsCardFieldsConfig = {
+        const cardFieldsConfig: PaypalCardFieldsConfig = {
             style: this.getInputStyles(styles),
             onApprove: ({
                 orderID,
                 vaultSetupToken,
                 liabilityShift,
-            }: BigCommercePaymentsCardFieldsOnApproveData) => {
+            }: PayPalCardFieldsOnApproveData) => {
                 if (
                     liabilityShift === LiabilityShiftEnum.No ||
                     liabilityShift === LiabilityShiftEnum.Unknown
@@ -290,7 +284,7 @@ export default class BigCommercePaymentsCreditCardsPaymentStrategy implements Pa
         return {
             createVaultSetupToken: async () => {
                 const { setupToken } =
-                    (await this.bigCommercePaymentsIntegrationService.createOrderCardFields(
+                    (await this.paypalIntegrationService.createOrderCardFields(
                         'bigcommerce_payments_creditcardscheckout',
                         {
                             ...this.getInstrumentParams(),
@@ -307,7 +301,7 @@ export default class BigCommercePaymentsCreditCardsPaymentStrategy implements Pa
         return {
             createOrder: async () => {
                 const { orderId } =
-                    (await this.bigCommercePaymentsIntegrationService.createOrderCardFields(
+                    (await this.paypalIntegrationService.createOrderCardFields(
                         'bigcommerce_payments_creditcardscheckout',
                         this.getInstrumentParams(),
                     )) || {};
@@ -326,10 +320,7 @@ export default class BigCommercePaymentsCreditCardsPaymentStrategy implements Pa
      * with vaulted instrument and shipping address is untrusted
      *
      */
-    private handleApprove({
-        orderID,
-        vaultSetupToken,
-    }: BigCommercePaymentsCardFieldsOnApproveData) {
+    private handleApprove({ orderID, vaultSetupToken }: PayPalCardFieldsOnApproveData) {
         if (orderID) {
             this.returnedOrderId = orderID;
         }
@@ -430,7 +421,7 @@ export default class BigCommercePaymentsCreditCardsPaymentStrategy implements Pa
 
     private getFieldTypeByEmittedField({
         emittedBy,
-    }: BigCommercePaymentsCardFieldsState):
+    }: PayPalCardFieldsState):
         | HostedFieldBlurEventData
         | HostedFieldEnterEventData
         | HostedFieldFocusEventData {
@@ -494,15 +485,13 @@ export default class BigCommercePaymentsCreditCardsPaymentStrategy implements Pa
         throw new PaymentInvalidFormError(this.mapValidationErrors(validationData.errors));
     }
 
-    private getValidityData({
-        fields,
-    }: BigCommercePaymentsCardFieldsState): HostedFieldValidateEventData {
+    private getValidityData({ fields }: PayPalCardFieldsState): HostedFieldValidateEventData {
         const updatedFields = { ...fields };
 
         delete updatedFields.cardNameField;
 
         const fieldsKeys = Object.keys(updatedFields) as Array<
-            keyof BigCommercePaymentsCardFieldsState['fields']
+            keyof PayPalCardFieldsState['fields']
         >;
 
         const isValid = fieldsKeys.every((key) => updatedFields[key]?.isValid);
@@ -614,7 +603,7 @@ export default class BigCommercePaymentsCreditCardsPaymentStrategy implements Pa
      * Utils
      *
      */
-    private getCardFieldsOrThrow(): BigCommercePaymentsCardFields {
+    private getCardFieldsOrThrow(): PayPalCardFields {
         if (!this.cardFields) {
             throw new NotInitializedError(NotInitializedErrorType.PaymentNotInitialized);
         }
@@ -624,7 +613,7 @@ export default class BigCommercePaymentsCreditCardsPaymentStrategy implements Pa
 
     private getInputStyles(
         styles?: HostedFieldStylesMap,
-    ): BigCommercePaymentsHostedFieldsRenderOptions['styles'] {
+    ): PayPalHostedFieldsRenderOptions['styles'] {
         const commonStyles = {
             'font-size': styles?.default?.fontSize || '1rem',
             'font-family':
@@ -678,30 +667,21 @@ export default class BigCommercePaymentsCreditCardsPaymentStrategy implements Pa
      * Input events methods
      *
      */
-    private onChangeHandler(
-        formOptions: HostedFormOptions,
-        event: BigCommercePaymentsCardFieldsState,
-    ): void {
+    private onChangeHandler(formOptions: HostedFormOptions, event: PayPalCardFieldsState): void {
         formOptions?.onValidate?.(this.getValidityData(event));
     }
 
-    private onFocusHandler(
-        formOptions: HostedFormOptions,
-        event: BigCommercePaymentsCardFieldsState,
-    ): void {
+    private onFocusHandler(formOptions: HostedFormOptions, event: PayPalCardFieldsState): void {
         formOptions?.onFocus?.(this.getFieldTypeByEmittedField(event));
     }
 
-    private onBlurHandler(
-        formOptions: HostedFormOptions,
-        event: BigCommercePaymentsCardFieldsState,
-    ): void {
+    private onBlurHandler(formOptions: HostedFormOptions, event: PayPalCardFieldsState): void {
         formOptions?.onBlur?.(this.getFieldTypeByEmittedField(event));
     }
 
     private onInputSubmitRequest(
         formOptions: HostedFormOptions,
-        event: BigCommercePaymentsCardFieldsState,
+        event: PayPalCardFieldsState,
     ): void {
         formOptions?.onEnter?.(this.getFieldTypeByEmittedField(event));
     }

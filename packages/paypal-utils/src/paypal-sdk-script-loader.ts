@@ -23,6 +23,10 @@ import {
 import { getPayPalSdkModule, transformLocaleToPayPalFormat } from './utils';
 
 export default class PayPalSdkScriptLoader {
+    // Set by the load whose script created the SDK; a repeat load of a cached URL doesn't re-run the script.
+    // Static, because each strategy has its own loader instance.
+    private static clientMetadataIds = new WeakMap<PayPalSDK, string | undefined>();
+
     private window: PayPalHostWindow;
 
     constructor(private scriptLoader: ScriptLoader) {
@@ -35,17 +39,21 @@ export default class PayPalSdkScriptLoader {
         storeLanguage: string | undefined,
         initializesOnCheckoutPage?: boolean,
         forceLoad?: boolean,
+        clientMetadataId?: string,
     ): Promise<PayPalSDK> {
         const namespace = this.isBigCommercePaymentsMethod(paymentMethod.id)
             ? PayPalSdkNamespace.BigCommercePaymentsPayPalSDK
             : PayPalSdkNamespace.PayPal;
 
-        if (!getPayPalSdkModule(namespace) || forceLoad) {
+        const sdkBeforeLoad = getPayPalSdkModule(namespace);
+
+        if (!sdkBeforeLoad || forceLoad) {
             const paypalSdkScriptConfig = this.getPayPalSdkScriptConfigOrThrow(
                 paymentMethod,
                 currencyCode,
                 storeLanguage,
                 initializesOnCheckoutPage,
+                clientMetadataId,
             );
 
             await this.loadPayPalSdk(paypalSdkScriptConfig);
@@ -57,7 +65,18 @@ export default class PayPalSdkScriptLoader {
             throw new PaymentMethodClientUnavailableError();
         }
 
+        if (
+            paypalSdk !== sdkBeforeLoad &&
+            !PayPalSdkScriptLoader.clientMetadataIds.has(paypalSdk)
+        ) {
+            PayPalSdkScriptLoader.clientMetadataIds.set(paypalSdk, clientMetadataId);
+        }
+
         return paypalSdk;
+    }
+
+    getClientMetadataId(paypalSdk: PayPalSDK): string | undefined {
+        return PayPalSdkScriptLoader.clientMetadataIds.get(paypalSdk);
     }
 
     async getPayPalFastlaneSdk(
@@ -194,6 +213,7 @@ export default class PayPalSdkScriptLoader {
         currencyCode: string,
         storeLanguage: string | undefined,
         initializesOnCheckoutPage = true,
+        clientMetadataId?: string,
     ): PayPalSdkConfig {
         const { id, clientToken, initializationData } = paymentMethod;
 
@@ -275,6 +295,7 @@ export default class PayPalSdkScriptLoader {
             attributes: {
                 'data-partner-attribution-id': attributionId,
                 'data-client-token': clientToken,
+                ...(clientMetadataId && { 'data-client-metadata-id': clientMetadataId }),
                 ...(this.isBigCommercePaymentsMethod(id) && {
                     'data-namespace': PayPalSdkNamespace.BigCommercePaymentsPayPalSDK,
                 }),
