@@ -2,9 +2,8 @@ import {
     PaymentStrategyFactory,
     toResolvableModule,
 } from '@bigcommerce/checkout-sdk/payment-integration-api';
+import { createPayPalIntegrationService } from '@bigcommerce/checkout-sdk/paypal-utils';
 import { LoadingIndicator } from '@bigcommerce/checkout-sdk/ui';
-
-import createBigCommercePaymentsIntegrationService from '../create-bigcommerce-payments-integration-service';
 
 import BigCommercePaymentsVenmoPaymentStrategy from './bigcommerce-payments-venmo-payment-strategy';
 
@@ -13,7 +12,7 @@ const createBigCommercePaymentsVenmoPaymentStrategy: PaymentStrategyFactory<
 > = (paymentIntegrationService) =>
     new BigCommercePaymentsVenmoPaymentStrategy(
         paymentIntegrationService,
-        createBigCommercePaymentsIntegrationService(paymentIntegrationService),
+        createPayPalIntegrationService(paymentIntegrationService),
         new LoadingIndicator({ styles: { backgroundColor: 'black' } }),
     );
 
