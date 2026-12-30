@@ -184,6 +184,24 @@ describe('BlueSnapDirectHostedForm', () => {
             expect(nameOnCardInput.attach).not.toHaveBeenCalled();
         });
 
+        it('should add enterpriseId to hosted payment fields options when provided', async () => {
+            hostedForm.initialize(blueSnapDirectSdkMock, ccOptionsMock.form.fields);
+            await hostedForm.attach('pfToken', ccOptionsMock, false, '650947181750627');
+
+            expect(blueSnapDirectSdkMock.hostedPaymentFieldsCreate).toHaveBeenCalledWith(
+                expect.objectContaining({ enterpriseId: '650947181750627' }),
+            );
+        });
+
+        it('should not add enterpriseId to hosted payment fields options when not provided', async () => {
+            hostedForm.initialize(blueSnapDirectSdkMock, ccOptionsMock.form.fields);
+            await hostedForm.attach('pfToken', ccOptionsMock);
+
+            expect(blueSnapDirectSdkMock.hostedPaymentFieldsCreate).toHaveBeenCalledWith(
+                expect.not.objectContaining({ enterpriseId: expect.anything() }),
+            );
+        });
+
         it('should create hosted payment fields with 3DS enabled', async () => {
             const expectedOptions = expect.objectContaining({ '3DS': true });
 

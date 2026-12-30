@@ -89,6 +89,7 @@ export interface BlueSnapDirectHostedPaymentFieldsOptions {
     expPlaceHolder?: string;
     style?: BlueSnapDirectStyle;
     '3DS'?: boolean;
+    enterpriseId?: string;
 }
 
 interface BlueSnapDirectCallback {

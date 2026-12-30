@@ -50,7 +50,8 @@ export default class BlueSnapDirectCreditCardPaymentStrategy implements PaymentS
         const {
             config: { testMode, is3dsEnabled },
             clientToken,
-        } = state.getPaymentMethodOrThrow(methodId, gatewayId);
+            initializationData,
+        } = state.getPaymentMethodOrThrow<{ enterpriseId?: string }>(methodId, gatewayId);
 
         this._blueSnapSdk = await this._scriptLoader.load(testMode);
 
@@ -68,6 +69,7 @@ export default class BlueSnapDirectCreditCardPaymentStrategy implements PaymentS
                     this._getPaymentFieldsToken(),
                     creditCard,
                     is3dsEnabled,
+                    initializationData?.enterpriseId,
                 );
             } catch (error) {
                 if (error instanceof InvalidArgumentError) {
