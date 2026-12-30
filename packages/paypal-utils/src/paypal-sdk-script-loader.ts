@@ -20,7 +20,13 @@ import {
     PayPalSdkComponents,
     PayPalSdkConfig,
 } from './paypal-types';
-import { getPayPalSdkModule, transformLocaleToPayPalFormat } from './utils';
+import {
+    getPayPalSdkModule,
+    isBigCommercePaymentsMethod,
+    settleLoadedBigCommercePaymentsSdk,
+    shouldLoadBigCommercePaymentsSdk,
+    transformLocaleToPayPalFormat,
+} from './utils';
 
 export default class PayPalSdkScriptLoader {
     private window: PayPalHostWindow;
@@ -36,19 +42,27 @@ export default class PayPalSdkScriptLoader {
         initializesOnCheckoutPage?: boolean,
         forceLoad?: boolean,
     ): Promise<PayPalSDK> {
-        const namespace = this.isBigCommercePaymentsMethod(paymentMethod.id)
+        const isBigCommercePayments = isBigCommercePaymentsMethod(paymentMethod.id);
+        const namespace = isBigCommercePayments
             ? PayPalSdkNamespace.BigCommercePaymentsPayPalSDK
             : PayPalSdkNamespace.PayPal;
+        const isOtherCurrency =
+            isBigCommercePayments && shouldLoadBigCommercePaymentsSdk(currencyCode);
 
-        if (!getPayPalSdkModule(namespace) || forceLoad) {
+        if (!getPayPalSdkModule(namespace) || forceLoad || isOtherCurrency) {
             const paypalSdkScriptConfig = this.getPayPalSdkScriptConfigOrThrow(
                 paymentMethod,
                 currencyCode,
                 storeLanguage,
                 initializesOnCheckoutPage,
             );
+            const sdkBeforeLoad = getPayPalSdkModule(namespace);
 
-            await this.loadPayPalSdk(paypalSdkScriptConfig);
+            const scriptSrc = await this.loadPayPalSdk(paypalSdkScriptConfig);
+
+            if (isBigCommercePayments) {
+                settleLoadedBigCommercePaymentsSdk(scriptSrc, sdkBeforeLoad, currencyCode);
+            }
         }
 
         const paypalSdk = getPayPalSdkModule(namespace);
@@ -91,7 +105,7 @@ export default class PayPalSdkScriptLoader {
         initializesOnCheckoutPage?: boolean,
         forceLoad?: boolean,
     ): Promise<PayPalGooglePaySdk> {
-        const namespace = this.isBigCommercePaymentsMethod(paymentMethod.id)
+        const namespace = isBigCommercePaymentsMethod(paymentMethod.id)
             ? PayPalSdkNamespace.BigCommercePaymentsGooglePay
             : PayPalSdkNamespace.PayPalGooglePay;
 
@@ -160,17 +174,13 @@ export default class PayPalSdkScriptLoader {
         return this.window.paypalMessages;
     }
 
-    private isBigCommercePaymentsMethod(methodId: string): boolean {
-        return methodId.startsWith('bigcommerce_payments');
-    }
-
     /**
      *
      *  loadPayPalSdk is a paypal sdk script loader
      *  which loads paypal sdk based on provided configuration
      *
      */
-    private async loadPayPalSdk({ options, attributes }: PayPalSdkConfig): Promise<void> {
+    private async loadPayPalSdk({ options, attributes }: PayPalSdkConfig): Promise<string> {
         const scriptOptions = this.transformConfig<PayPalSdkConfig['options']>(options);
         const scriptAttributes = this.transformConfig<PayPalSdkConfig['attributes']>(attributes);
 
@@ -182,6 +192,8 @@ export default class PayPalSdkScriptLoader {
             async: true,
             attributes: scriptAttributes,
         });
+
+        return scriptSrc;
     }
 
     /**
@@ -275,7 +287,7 @@ export default class PayPalSdkScriptLoader {
             attributes: {
                 'data-partner-attribution-id': attributionId,
                 'data-client-token': clientToken,
-                ...(this.isBigCommercePaymentsMethod(id) && {
+                ...(isBigCommercePaymentsMethod(id) && {
                     'data-namespace': PayPalSdkNamespace.BigCommercePaymentsPayPalSDK,
                 }),
             },

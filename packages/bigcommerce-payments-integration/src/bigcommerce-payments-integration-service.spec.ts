@@ -83,6 +83,7 @@ describe('BigCommercePaymentsIntegrationService', () => {
         jest.spyOn(state, 'getPaymentMethodOrThrow').mockReturnValue(paymentMethod);
         jest.spyOn(state, 'getCartOrThrow').mockReturnValue(cart);
         jest.spyOn(state, 'getConsignmentsOrThrow').mockReturnValue(consignments);
+        jest.spyOn(state, 'getLocale').mockReturnValue('en-US');
 
         jest.spyOn(bigCommercePaymentsScriptLoader, 'getPayPalSDK').mockResolvedValue(paypalSdk);
     });
@@ -113,6 +114,7 @@ describe('BigCommercePaymentsIntegrationService', () => {
                 false,
                 false,
                 undefined,
+                'en-US',
             );
             expect(output).toBe(paypalSdk);
         });
@@ -132,8 +134,112 @@ describe('BigCommercePaymentsIntegrationService', () => {
                 false,
                 false,
                 undefined,
+                'en-US',
             );
             expect(output).toBe(paypalSdk);
+        });
+
+        it('loads paypal sdk in the currency the shopper chose to pay in', async () => {
+            const shopperCurrencyPaymentMethod = {
+                ...paymentMethod,
+                initializationData: {
+                    ...paymentMethod.initializationData,
+                    shopperCurrencyOffer: {
+                        currency: 'PLN',
+                        exchangeRate: '3.59',
+                        fxId: 'fx-pln',
+                        expiryTime: '2026-11-10T02:00Z',
+                        countryCode: 'PL',
+                        isSelected: true,
+                        hasShopperChoice: true,
+                    },
+                },
+            };
+
+            jest.spyOn(
+                paymentIntegrationService.getState(),
+                'getPaymentMethodOrThrow',
+            ).mockReturnValue(shopperCurrencyPaymentMethod);
+
+            await subject.loadPayPalSdk(defaultMethodId, undefined, false, false);
+
+            expect(bigCommercePaymentsScriptLoader.getPayPalSDK).toHaveBeenCalledWith(
+                shopperCurrencyPaymentMethod,
+                'PLN',
+                false,
+                false,
+                undefined,
+                'en-US',
+            );
+        });
+
+        it('loads paypal sdk in the cart currency when the shopper did not choose their currency', async () => {
+            const shopperCurrencyPaymentMethod = {
+                ...paymentMethod,
+                initializationData: {
+                    ...paymentMethod.initializationData,
+                    shopperCurrencyOffer: {
+                        currency: 'PLN',
+                        exchangeRate: '3.59',
+                        fxId: 'fx-pln',
+                        expiryTime: '2026-11-10T02:00Z',
+                        countryCode: 'PL',
+                        isSelected: false,
+                        hasShopperChoice: false,
+                    },
+                },
+            };
+
+            jest.spyOn(
+                paymentIntegrationService.getState(),
+                'getPaymentMethodOrThrow',
+            ).mockReturnValue(shopperCurrencyPaymentMethod);
+
+            await subject.loadPayPalSdk(defaultMethodId, undefined, false, false);
+
+            expect(bigCommercePaymentsScriptLoader.getPayPalSDK).toHaveBeenCalledWith(
+                shopperCurrencyPaymentMethod,
+                cart.currency.code,
+                false,
+                false,
+                undefined,
+                'en-US',
+            );
+        });
+
+        it('loads paypal sdk with provided currency code when the shopper chose their currency', async () => {
+            const providedCurrencyCode = 'UAH';
+            const shopperCurrencyPaymentMethod = {
+                ...paymentMethod,
+                initializationData: {
+                    ...paymentMethod.initializationData,
+                    shopperCurrencyOffer: {
+                        currency: 'PLN',
+                        exchangeRate: '3.59',
+                        fxId: 'fx-pln',
+                        expiryTime: '2026-11-10T02:00Z',
+                        countryCode: 'PL',
+                        isSelected: true,
+                        hasShopperChoice: true,
+                    },
+                },
+            };
+
+            jest.spyOn(
+                paymentIntegrationService.getState(),
+                'getPaymentMethodOrThrow',
+            ).mockReturnValue(shopperCurrencyPaymentMethod);
+
+            await subject.loadPayPalSdk(defaultMethodId, providedCurrencyCode, false, false);
+
+            expect(bigCommercePaymentsScriptLoader.getPayPalSDK).toHaveBeenCalledWith(
+                shopperCurrencyPaymentMethod,
+                providedCurrencyCode,
+                false,
+                false,
+                undefined,
+                'en-US',
+            );
         });
 
         it('loads paypal sdk with the cart id as the client metadata id', async () => {
@@ -149,6 +255,7 @@ describe('BigCommercePaymentsIntegrationService', () => {
                 false,
                 false,
                 cart.id.replace(/-/g, ''),
+                'en-US',
             );
         });
 
@@ -163,6 +270,7 @@ describe('BigCommercePaymentsIntegrationService', () => {
                 false,
                 false,
                 undefined,
+                'en-US',
             );
         });
     });

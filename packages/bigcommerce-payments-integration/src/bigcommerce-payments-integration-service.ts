@@ -9,6 +9,7 @@ import {
     MissingDataError,
     MissingDataErrorType,
     PaymentIntegrationService,
+    PaymentMethod,
     PaymentMethodClientUnavailableError,
     RequestError,
     RequestOptions,
@@ -56,9 +57,9 @@ export default class BigCommercePaymentsIntegrationService {
         { withClientMetadataId = false }: { withClientMetadataId?: boolean } = {},
     ): Promise<PayPalSDK | undefined> {
         const state = this.paymentIntegrationService.getState();
-        const currencyCode = providedCurrencyCode || state.getCartOrThrow().currency.code;
         const paymentMethod =
             state.getPaymentMethodOrThrow<BigCommercePaymentsInitializationData>(methodId);
+        const currencyCode = this.getSdkCurrencyCode(paymentMethod, providedCurrencyCode);
 
         // The device ID PayPal joins to our server-side calls; Fastlane derives it from the cart id the same way.
         const requestedClientMetadataId =
@@ -77,6 +78,7 @@ export default class BigCommercePaymentsIntegrationService {
             initializesOnCheckoutPage,
             forceLoad,
             requestedClientMetadataId,
+            state.getLocale(),
         );
 
         // An SDK already loaded for an earlier cart keeps that cart's id; send the one it carries.
@@ -374,5 +376,22 @@ export default class BigCommercePaymentsIntegrationService {
             // For now this is a temporary solution, further removeElement method will be removed
             element.style.display = 'none';
         }
+    }
+
+    private getSdkCurrencyCode(
+        paymentMethod: PaymentMethod<BigCommercePaymentsInitializationData>,
+        providedCurrencyCode?: string,
+    ): string {
+        const shopperCurrencyOffer = paymentMethod.initializationData?.shopperCurrencyOffer;
+
+        if (providedCurrencyCode) {
+            return providedCurrencyCode;
+        }
+
+        if (shopperCurrencyOffer?.isSelected) {
+            return shopperCurrencyOffer.currency;
+        }
+
+        return this.paymentIntegrationService.getState().getCartOrThrow().currency.code;
     }
 }

@@ -41,7 +41,10 @@ export default class BigCommercePaymentsFastlaneUtils {
             window.localStorage.setItem('axoEnv', 'sandbox'); // TODO: remove if this key does not use on PayPal side
         }
 
-        if (!this.window.bigCommercePaymentsFastlane) {
+        if (
+            !this.window.bigCommercePaymentsFastlane ||
+            this.isPayPalFastlaneFromOtherSdk(paypalFastlaneSdk)
+        ) {
             const defaultStyles = {
                 root: {
                     backgroundColorPrimary: 'transparent',
@@ -51,9 +54,23 @@ export default class BigCommercePaymentsFastlaneUtils {
             this.window.bigCommercePaymentsFastlane = await paypalFastlaneSdk.Fastlane({
                 styles: styles || defaultStyles,
             });
+            this.window.bigCommercePaymentsFastlaneSource = paypalFastlaneSdk;
         }
 
         return this.window.bigCommercePaymentsFastlane;
+    }
+
+    /**
+     *
+     * The SDK is loaded again when the shopper changes the currency they pay in. The Fastlane instance
+     * of the previous SDK, together with its authenticated customer, can not be used with the new one
+     *
+     */
+    isPayPalFastlaneFromOtherSdk(paypalFastlaneSdk: PayPalFastlaneSdk): boolean {
+        return (
+            !!this.window.bigCommercePaymentsFastlane &&
+            this.window.bigCommercePaymentsFastlaneSource !== paypalFastlaneSdk
+        );
     }
 
     getPayPalFastlaneOrThrow(): PayPalFastlane {
