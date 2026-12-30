@@ -622,8 +622,3 @@ export enum PayPalOrderStatus {
 export interface PayPalOrderStatusData {
     status: PayPalOrderStatus;
 }
-
-export interface PayPalCreateOrderCardFieldsResponse {
-    orderId: string;
-    setupToken?: string;
-}

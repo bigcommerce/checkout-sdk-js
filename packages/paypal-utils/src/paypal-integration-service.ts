@@ -14,6 +14,7 @@ import {
     RequestOptions,
     ShippingOption,
 } from '@bigcommerce/checkout-sdk/payment-integration-api';
+import { isExperimentEnabled } from '@bigcommerce/checkout-sdk/utility';
 
 import PayPalRequestSender from './paypal-request-sender';
 import PayPalSdkScriptLoader from './paypal-sdk-script-loader';
@@ -33,6 +34,7 @@ import {
 
 export default class PayPalIntegrationService {
     private paypalSdk?: PayPalSDK;
+    private clientMetadataId?: string;
 
     constructor(
         private formPoster: FormPoster,
@@ -51,11 +53,23 @@ export default class PayPalIntegrationService {
         providedCurrencyCode?: string,
         initializesOnCheckoutPage?: boolean,
         forceLoad?: boolean,
+        { withClientMetadataId = false }: { withClientMetadataId?: boolean } = {},
     ): Promise<PayPalSDK | undefined> {
         const state = this.paymentIntegrationService.getState();
         const currencyCode = providedCurrencyCode || state.getCartOrThrow().currency.code;
         const paymentMethod = state.getPaymentMethodOrThrow<PayPalInitializationData>(methodId);
         const storeLanguage = state.getLocale();
+
+        // The device ID PayPal joins to our server-side calls; Fastlane derives it from the cart id the same way.
+        const requestedClientMetadataId =
+            withClientMetadataId &&
+            isExperimentEnabled(
+                state.getStoreConfig()?.checkoutSettings.features || {},
+                'PAYPAL-7233.bcp_card_client_metadata_id',
+                false,
+            )
+                ? state.getCart()?.id.replace(/-/g, '')
+                : undefined;
 
         this.paypalSdk = await this.paypalSdkLoader.getPayPalSDK(
             paymentMethod,
@@ -63,7 +77,12 @@ export default class PayPalIntegrationService {
             storeLanguage,
             initializesOnCheckoutPage,
             forceLoad,
+            requestedClientMetadataId,
         );
+
+        // An SDK already loaded for an earlier cart keeps that cart's id; send the one it carries.
+        this.clientMetadataId =
+            requestedClientMetadataId && this.paypalSdkLoader.getClientMetadataId(this.paypalSdk);
 
         return this.paypalSdk;
     }
@@ -124,6 +143,7 @@ export default class PayPalIntegrationService {
 
         const { orderId, setupToken } = await this.paypalRequestSender.createOrder(providerId, {
             cartId,
+            ...(this.clientMetadataId && { metadataId: this.clientMetadataId }),
             ...requestBody,
         });
 
