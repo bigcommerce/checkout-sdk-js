@@ -743,4 +743,87 @@ describe('PayPalSdkLoader', () => {
             expect(result).toEqual(paypalApmsSdk);
         });
     });
+
+    describe('#getClientMetadataId()', () => {
+        const hostWindow: PayPalHostWindow = window;
+
+        const loadCards = (clientMetadataId?: string) =>
+            subject.getPayPalSDK(
+                { ...paymentMethod, id: 'bigcommerce_payments_creditcards' },
+                'USD',
+                undefined,
+                true,
+                true,
+                clientMetadataId,
+            );
+
+        beforeEach(() => {
+            // As the real script loader does, runs the script of each url only once
+            const scripts: Record<string, Promise<void>> = {};
+
+            jest.spyOn(loader, 'loadScript').mockImplementation((url: string) => {
+                scripts[url] ??= Promise.resolve().then(() => {
+                    hostWindow.bigCommercePaymentsPayPalSDK = getPayPalSDKMock();
+                });
+
+                return scripts[url];
+            });
+        });
+
+        it('sends the client metadata id with the script', async () => {
+            await loadCards('cartA');
+
+            expect(loader.loadScript).toHaveBeenCalledWith(
+                expect.any(String),
+                expect.objectContaining({
+                    attributes: expect.objectContaining({ 'data-client-metadata-id': 'cartA' }),
+                }),
+            );
+        });
+
+        it('returns the client metadata id of the script that created the sdk', async () => {
+            const cardsSdk = await loadCards('cartA');
+
+            expect(subject.getClientMetadataId(cardsSdk)).toBe('cartA');
+        });
+
+        it('returns it for another loader instance', async () => {
+            const cardsSdk = await loadCards('cartA');
+
+            expect(new PayPalSdkScriptLoader(loader).getClientMetadataId(cardsSdk)).toBe('cartA');
+        });
+
+        it('keeps the first client metadata id when the sdk is reloaded for another cart', async () => {
+            const cardsSdk = await loadCards('cartA');
+
+            expect(await loadCards('cartB')).toBe(cardsSdk);
+            expect(subject.getClientMetadataId(cardsSdk)).toBe('cartA');
+        });
+
+        it('keeps the first client metadata id when the loads overlap', async () => {
+            const [cardsSdk, sameSdk] = await Promise.all([loadCards('cartA'), loadCards('cartB')]);
+
+            expect(sameSdk).toBe(cardsSdk);
+            expect(subject.getClientMetadataId(cardsSdk)).toBe('cartA');
+        });
+
+        it('returns undefined for an sdk that was loaded without it', async () => {
+            const cardsSdk = await loadCards();
+
+            await loadCards('cartA');
+
+            expect(subject.getClientMetadataId(cardsSdk)).toBeUndefined();
+        });
+
+        it('returns undefined for an sdk that another loader put on the page', async () => {
+            await loadCards();
+
+            const externalSdk = getPayPalSDKMock();
+
+            hostWindow.bigCommercePaymentsPayPalSDK = externalSdk;
+
+            expect(await loadCards('cartA')).toBe(externalSdk);
+            expect(subject.getClientMetadataId(externalSdk)).toBeUndefined();
+        });
+    });
 });
