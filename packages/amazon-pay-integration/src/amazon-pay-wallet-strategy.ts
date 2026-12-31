@@ -39,6 +39,10 @@ export default class AmazonPayWalletStrategy implements CheckoutButtonStrategy {
 
     private hiddenContainers = new Map<string, string>();
 
+    // Grows on every teardown, so an initialization that was waiting for the SDK or for the
+    // redirect can tell that the strategy was deinitialized meanwhile and must not render.
+    private generation = 0;
+
     constructor(
         private createAmazonPayV2PaymentProcessor: () => AmazonPayV2PaymentProcessor,
         private walletButtonIntegrationService: WalletButtonIntegrationService,
@@ -76,6 +80,8 @@ export default class AmazonPayWalletStrategy implements CheckoutButtonStrategy {
             throw new InvalidArgumentError("Failed to parse payment method 'initializationData'.");
         }
 
+        // Remember the current teardown counter to detect `deinitialize()` during the awaits below.
+        const generation = this.generation;
         const checkoutSessionId = this.consumeReturnedCheckoutSessionId();
 
         // Amazon sends the shopper back to the cart page with the checkout session after the
@@ -90,6 +96,10 @@ export default class AmazonPayWalletStrategy implements CheckoutButtonStrategy {
         }
 
         if (this.returnFlow && (await this.returnFlow)) {
+            return;
+        }
+
+        if (generation !== this.generation) {
             return;
         }
 
@@ -109,6 +119,12 @@ export default class AmazonPayWalletStrategy implements CheckoutButtonStrategy {
 
         await processor.initialize(paymentMethod);
 
+        if (generation !== this.generation) {
+            await processor.deinitialize();
+
+            return;
+        }
+
         processor.createButton(containerId, buttonConfig.buttonParams);
         processor.prepareCheckout(buttonConfig.signedConfig);
 
@@ -117,6 +133,8 @@ export default class AmazonPayWalletStrategy implements CheckoutButtonStrategy {
 
     async deinitialize(): Promise<void> {
         const renderedButtons = this.renderedButtons;
+
+        this.generation += 1;
 
         this.renderedButtons = [];
 

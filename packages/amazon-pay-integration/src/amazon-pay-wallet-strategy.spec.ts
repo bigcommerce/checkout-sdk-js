@@ -590,6 +590,61 @@ describe('AmazonPayWalletStrategy', () => {
         });
     });
 
+    describe('when deinitialized during initialization', () => {
+        it('does not render the button and disposes the processor while the SDK is loading', async () => {
+            let finishLoading!: () => void;
+
+            processor.initialize.mockReturnValue(
+                new Promise<void>((resolve) => {
+                    finishLoading = resolve;
+                }),
+            );
+
+            const initialization = strategy.initialize(initializationOptions);
+
+            await strategy.deinitialize();
+
+            finishLoading();
+            await initialization;
+
+            expect(processor.createButton).not.toHaveBeenCalled();
+            expect(processor.prepareCheckout).not.toHaveBeenCalled();
+            expect(processor.deinitialize).toHaveBeenCalledTimes(1);
+        });
+
+        it('does not render the button when the redirect fails after the teardown', async () => {
+            jest.spyOn(console, 'error').mockImplementation(() => undefined);
+            setLocation(
+                'https://store.example.com/cart?foo=bar&amazonCheckoutSessionId=session-1#top',
+            );
+
+            let failRedirect!: () => void;
+
+            walletButtonIntegrationService.getRedirectToCheckoutUrl.mockReturnValue(
+                new Promise((_resolve, reject) => {
+                    failRedirect = () => reject(new Error('request failed'));
+                }),
+            );
+
+            const initialization = strategy.initialize(initializationOptions);
+
+            await strategy.deinitialize();
+
+            failRedirect();
+            await initialization;
+
+            expect(processor.initialize).not.toHaveBeenCalled();
+            expect(processor.createButton).not.toHaveBeenCalled();
+        });
+
+        it('renders the button on an initialization that starts after the teardown', async () => {
+            await strategy.deinitialize();
+            await strategy.initialize(initializationOptions);
+
+            expect(processor.createButton).toHaveBeenCalledTimes(1);
+        });
+    });
+
     describe('#deinitialize()', () => {
         it('deinitializes the processor of every rendered button', async () => {
             await strategy.initialize(initializationOptions);
